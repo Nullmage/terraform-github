@@ -6,10 +6,12 @@ crash.log
 crash.*.log
 *.tfplan
 
-# Variable files may contain environment-specific values; keep the example
+# Per-repository settings live in repos/<repository>.tfvars and are committed
+# (no secrets: the token comes from GITHUB_TOKEN). Ignore stray tfvars elsewhere.
 *.tfvars
 *.tfvars.json
 !terraform.tfvars.example
+!repos/*.tfvars
 
 # CLI override files
 override.tf

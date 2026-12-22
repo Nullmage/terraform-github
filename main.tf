@@ -63,5 +63,12 @@ resource "github_repository" "this" {
   lifecycle {
     # Only meaningful at creation time; never force a diff on adopted repos.
     ignore_changes = [auto_init, license_template, template]
+
+    # Each repository has its own workspace (and so its own state). Stops a
+    # repo's tfvars being planned against another repo's state.
+    precondition {
+      condition     = terraform.workspace == var.repository_name
+      error_message = "Workspace \"${terraform.workspace}\" does not match repository_name \"${var.repository_name}\". Run: terraform workspace select ${var.repository_name}"
+    }
   }
 }

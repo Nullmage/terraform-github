@@ -25,12 +25,32 @@ $env:GITHUB_TOKEN = gh auth token     # bash: export GITHUB_TOKEN="$(gh auth tok
 
 ## Usage
 
+Each managed repository has its own variables file, `repos/<repository>.tfvars`,
+and its own [workspace](https://developer.hashicorp.com/terraform/language/state/workspaces)
+named after the repository. The workspace keeps the repository's local state
+separate, in `terraform.tfstate.d/<repository>/`.
+
 ```powershell
-Copy-Item terraform.tfvars.example terraform.tfvars   # then edit
 terraform init
-terraform plan
-terraform apply
+
+# Once per repository
+Copy-Item terraform.tfvars.example repos/my-repo.tfvars   # then edit
+terraform workspace new my-repo
+
+# Every time
+terraform workspace select my-repo
+terraform plan  -var-file=repos/my-repo.tfvars
+terraform apply -var-file=repos/my-repo.tfvars
 ```
+
+The workspace name must equal `repository_name`. A precondition fails the plan
+otherwise, so one repository's settings can't be applied to another's state.
+
+`repos/*.tfvars` are committed. State files are not: back up
+`terraform.tfstate.d/`. If a state is lost, recreate the workspace, set
+`create_repository = false` and `existing_ruleset_id`, and apply. The
+repository and ruleset are imported again and the remaining settings are
+re-applied.
 
 ### Adopt an existing repository
 
@@ -139,5 +159,6 @@ the repository and never deletes it.
 - **Keep the provider current**: commit `.terraform.lock.hcl` and let
   Dependabot (`package-ecosystem: terraform`) propose provider bumps. Newer
   versions may add native support for the [Known gaps](#known-gaps).
-- To manage many repositories, wrap this configuration in a module and call it
-  with `for_each` over a map of repositories.
+- With many near-identical repositories, consider a single state instead of one
+  workspace per repository: wrap this configuration in a module and call it with
+  `for_each` over a map of repositories.
