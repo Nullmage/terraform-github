@@ -1,0 +1,40 @@
+# Copy to terraform.tfvars and adjust.
+
+# --- Example 1: adopt an existing repository ---------------------------------
+owner             = "my-user-or-org"
+repository_name   = "my-existing-repo"
+create_repository = false
+# If the repo already has a branch ruleset, adopt it instead of creating a
+# duplicate (gh api repos/OWNER/REPO/rulesets):
+# existing_ruleset_id = 12345678
+
+# --- Example 2: create a new repository from the python-base template --------
+# owner             = "my-user-or-org"
+# repository_name   = "my-new-python-project"
+# create_repository = true
+# is_template       = false
+# template_repository = {
+#   owner      = "Nullmage"
+#   repository = "python-base"
+# }
+
+# --- Optional metadata --------------------------------------------------------
+# description  = "My project"
+# homepage_url = "https://example.com"
+# topics       = ["python"]
+
+# --- Opt-in best practices (see README) ---------------------------------------
+# required_approving_review_count   = 1
+# dismiss_stale_reviews_on_push     = true
+# require_last_push_approval        = true
+# required_review_thread_resolution = true
+# strict_required_status_checks     = true
+# require_signed_commits            = true
+# require_linear_history            = true
+# require_code_scanning_results     = true
+# protect_release_tags              = true
+# allow_auto_merge                  = true
+# allow_update_branch               = true
+# secret_scanning_non_provider_patterns = true
+# restrict_actions_to_verified      = true
+# allowed_actions_patterns          = ["astral-sh/setup-uv@*"]
