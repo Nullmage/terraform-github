@@ -15,6 +15,13 @@ variable "repository_name" {
     condition     = can(regex("^[A-Za-z0-9._-]+$", var.repository_name))
     error_message = "Repository name may only contain letters, digits, '.', '_' and '-'."
   }
+
+  # One workspace (and so one state) per repository. Checked here, before any
+  # refresh or import, so one repo's tfvars never plan against another's state.
+  validation {
+    condition     = terraform.workspace == var.repository_name
+    error_message = "Workspace \"${terraform.workspace}\" does not match repository_name \"${var.repository_name}\". Run: terraform workspace select ${var.repository_name}"
+  }
 }
 
 variable "create_repository" {

@@ -1,6 +1,7 @@
 terraform {
-  # 1.7+ is required for `for_each` on `import` blocks (conditional adoption).
-  required_version = ">= 1.7"
+  # 1.7+: `for_each` on `import` blocks (conditional adoption).
+  # 1.9+: variable validation that references terraform.workspace.
+  required_version = ">= 1.9"
 
   required_providers {
     github = {

@@ -10,7 +10,7 @@ practice is off until you enable it.
 
 ## Prerequisites
 
-- Terraform >= 1.7
+- Terraform >= 1.9
 - [GitHub CLI](https://cli.github.com/), logged in (`gh auth login`). It applies
   the two settings the provider doesn't support (see [Known gaps](#known-gaps)).
 - A token with admin rights on the target repo, exported as `GITHUB_TOKEN`:
@@ -35,16 +35,14 @@ terraform init
 
 # Once per repository
 Copy-Item terraform.tfvars.example repos/my-repo.tfvars   # then edit
-terraform workspace new my-repo
 
-# Every time
-terraform workspace select my-repo
+terraform workspace select -or-create my-repo
 terraform plan  -var-file=repos/my-repo.tfvars
 terraform apply -var-file=repos/my-repo.tfvars
 ```
 
-The workspace name must equal `repository_name`. A precondition fails the plan
-otherwise, so one repository's settings can't be applied to another's state.
+The workspace name must equal `repository_name`; a variable validation fails
+the plan otherwise.
 
 `repos/*.tfvars` are committed. State files are not: back up
 `terraform.tfstate.d/`. If a state is lost, recreate the workspace, set

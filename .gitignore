@@ -6,11 +6,9 @@ crash.log
 crash.*.log
 *.tfplan
 
-# Per-repository settings live in repos/<repository>.tfvars and are committed
-# (no secrets: the token comes from GITHUB_TOKEN). Ignore stray tfvars elsewhere.
+# repos/<repository>.tfvars are committed (no secrets). Ignore stray tfvars elsewhere.
 *.tfvars
 *.tfvars.json
-!terraform.tfvars.example
 !repos/*.tfvars
 
 # CLI override files
