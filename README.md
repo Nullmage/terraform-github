@@ -116,15 +116,12 @@ managed either.
 `integrations/github` v6.13 has no support for:
 
 1. **Private vulnerability reporting**, **CodeQL default setup**, **immutable
-   releases**, **fork pull request approval** and the **Actions lockfile
-   policy**. These are applied by `terraform_data` resources running `gh api`.
+   releases** and **fork pull request approval**. These are applied by `terraform_data` resources running `gh api`.
    They re-run when their inputs change, but drift made in the UI is **not
    detected**. To re-apply, run for example
    `terraform apply -replace=terraform_data.codeql_default_setup`.
-   CodeQL default setup fails on a repository without code in
-   `codeql_languages`.
-2. **Removing the Actions lockfile policy.** `require_actions_lockfile = true`
-   creates it, but setting the variable back to `false` leaves it in place.
+2. **Actions lockfile policy.** `require_actions_lockfile = true` creates it,
+   also with `gh api`, but setting the variable back to `false` leaves it in place.
    Delete or disable it under Settings > Actions > Policies. Don't use
    `-replace` on it either: that creates a second policy.
 3. **Ruleset "require an additional approval for unattributed Copilot pull

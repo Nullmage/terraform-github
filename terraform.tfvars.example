@@ -35,7 +35,7 @@ repository_name = "my-existing-repo"
 # No CI job called "check" yet:
 # required_status_checks = []
 # Third-party actions your workflows use (replaces the default list):
-# allowed_actions_patterns = ["astral-sh/setup-uv@*"]
+# allowed_actions_patterns = ["my-org/my-action@*"]
 
 # --- After committing .github/workflows/actions.lock (see README) --------------
 # require_actions_lockfile = true

@@ -292,7 +292,7 @@ variable "enable_immutable_releases" {
 }
 
 variable "require_actions_lockfile" {
-  description = "Block workflows that are not covered by .github/workflows/actions.lock (applied with the gh CLI). Commit the lockfile first, see README. Setting this back to false does NOT remove the policy: delete or disable it under Settings > Actions > Policies."
+  description = "Block workflows that are not covered by .github/workflows/actions.lock (applied with the gh CLI). Commit the lockfile first, see README. Setting this back to false does NOT remove the policy, see Known gaps in the README."
   type        = bool
   default     = false
 }

@@ -40,7 +40,8 @@ resource "terraform_data" "fork_pr_approval" {
   depends_on = [github_actions_repository_permissions.this]
 }
 
-# Create-only: destroying this resource leaves the policy in place on GitHub.
+# Create-only: destroying this resource leaves the policy in place on GitHub, and
+# -replace creates a second one.
 resource "terraform_data" "actions_lockfile_policy" {
   count = var.require_actions_lockfile ? 1 : 0
 
