@@ -1,18 +1,18 @@
 # Copy to repos/<repository>.tfvars and adjust (see README, Usage).
 
+# An existing repository is adopted (imported); a missing one is created.
+
 # --- Example 1: adopt an existing repository ---------------------------------
-owner             = "my-user-or-org"
-repository_name   = "my-existing-repo"
-create_repository = false
+owner           = "my-user-or-org"
+repository_name = "my-existing-repo"
 # If the repo already has a branch ruleset, adopt it instead of creating a
 # duplicate (gh api repos/OWNER/REPO/rulesets):
 # existing_ruleset_id = 12345678
 
 # --- Example 2: create a new repository from the python-base template --------
-# owner             = "my-user-or-org"
-# repository_name   = "my-new-python-project"
-# create_repository = true
-# is_template       = false
+# owner           = "my-user-or-org"
+# repository_name = "my-new-python-project"
+# is_template     = false
 # template_repository = {
 #   owner      = "Nullmage"
 #   repository = "python-base"

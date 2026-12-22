@@ -24,14 +24,8 @@ variable "repository_name" {
   }
 }
 
-variable "create_repository" {
-  description = "true: Terraform creates the repository. false: an existing repository is adopted via an import block."
-  type        = bool
-  default     = false
-}
-
 variable "template_repository" {
-  description = "Template to create the repository from (only used when create_repository = true). Using Nullmage/python-base brings the CI workflow that provides the required 'check' status."
+  description = "Template to create the repository from (only used when the repository doesn't exist yet). Using Nullmage/python-base brings the CI workflow that provides the required 'check' status."
   type = object({
     owner      = string
     repository = string
@@ -40,7 +34,7 @@ variable "template_repository" {
 }
 
 variable "license_template" {
-  description = "License template for new repositories not created from a template (only used when create_repository = true). Set null for none."
+  description = "License template for new repositories not created from a template (only used when the repository doesn't exist yet). Set null for none."
   type        = string
   default     = "mit"
 }

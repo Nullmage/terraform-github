@@ -1,10 +1,17 @@
-locals {
-  from_template = var.create_repository && var.template_repository != null
+# Look the repository up: if it exists it is adopted (imported), otherwise
+# created. A missing repository yields null attributes, not an error. Once the
+# repository is in state, the import below is a no-op.
+data "github_repository" "existing" {
+  full_name = "${var.owner}/${var.repository_name}"
 }
 
-# Adopt an existing repository instead of creating one.
+locals {
+  create_repository = data.github_repository.existing.repo_id == null
+  from_template     = local.create_repository && var.template_repository != null
+}
+
 import {
-  for_each = var.create_repository ? toset([]) : toset([var.repository_name])
+  for_each = local.create_repository ? toset([]) : toset([var.repository_name])
   to       = github_repository.this
   id       = each.value
 }
@@ -47,8 +54,8 @@ resource "github_repository" "this" {
   }
 
   # Creation-only settings
-  auto_init        = var.create_repository && !local.from_template
-  license_template = var.create_repository && !local.from_template ? var.license_template : null
+  auto_init        = local.create_repository && !local.from_template
+  license_template = local.create_repository && !local.from_template ? var.license_template : null
 
   dynamic "template" {
     for_each = local.from_template ? [var.template_repository] : []

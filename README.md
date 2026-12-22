@@ -4,6 +4,8 @@ Terraform configuration that gives a GitHub repository the same settings as
 [Nullmage/python-base](https://github.com/Nullmage/python-base). It can either
 **create** a new repository or **adopt** an existing one. It also provides
 opt-in [best practices](#best-practices) that go beyond the reference.
+Terraform looks the repository up: if it exists it is adopted, otherwise it is
+created.
 
 With default variables the result matches python-base exactly. Every best
 practice is off until you enable it.
@@ -45,22 +47,21 @@ The workspace name must equal `repository_name`; a variable validation fails
 the plan otherwise.
 
 `repos/*.tfvars` are committed. State files are not: back up
-`terraform.tfstate.d/`. If a state is lost, recreate the workspace, set
-`create_repository = false` and `existing_ruleset_id`, and apply. The
-repository and ruleset are imported again and the remaining settings are
-re-applied.
+`terraform.tfstate.d/`. If a state is lost, recreate the workspace, make sure
+`existing_ruleset_id` is set, and apply. The repository and ruleset are
+imported again and the remaining settings are re-applied.
 
 ### Adopt an existing repository
 
 ```hcl
-owner             = "my-user"
-repository_name   = "my-repo"
-create_repository = false
+owner           = "my-user"
+repository_name = "my-repo"
 # existing_ruleset_id = 12345678   # if the repo already has a default-branch ruleset
 ```
 
-An `import` block brings the repository into state. Check the plan: it must
-show `will be imported` and in-place updates only, never a destroy or replace.
+The repository exists, so an `import` block brings it into state. Check the
+plan: it must show `will be imported` and in-place updates only, never a
+destroy or replace.
 If the repo already has a branch ruleset, set `existing_ruleset_id`
 (`gh api repos/OWNER/REPO/rulesets`) so that ruleset is adopted. Otherwise a
 second one is created next to it.
@@ -68,12 +69,16 @@ second one is created next to it.
 ### Create a new repository
 
 ```hcl
-owner             = "my-user"
-repository_name   = "my-new-project"
-create_repository = true
-is_template       = false
+owner           = "my-user"
+repository_name = "my-new-project"
+is_template     = false
 template_repository = { owner = "Nullmage", repository = "python-base" }
 ```
+
+The repository doesn't exist, so the plan shows `will be created`. If you
+expected to adopt an existing repository, stop: the name is misspelled, or the
+token can't see the repository (a private repo the token has no access to looks
+missing).
 
 Creating from the python-base template brings its CI workflow. That workflow's
 `check` job provides the status check the ruleset requires. Without a template
