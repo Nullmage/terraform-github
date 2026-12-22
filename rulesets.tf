@@ -42,7 +42,8 @@ resource "github_repository_ruleset" "protect_main" {
         dynamic "required_check" {
           for_each = toset(var.required_status_checks)
           content {
-            context = required_check.value
+            context        = required_check.value
+            integration_id = var.required_status_checks_integration_id
           }
         }
       }
@@ -61,7 +62,7 @@ resource "github_repository_ruleset" "protect_main" {
   }
 }
 
-# Best practice (opt-in): release tags can be created but never deleted or moved.
+# Release tags can be created but never deleted or moved.
 resource "github_repository_ruleset" "release_tags" {
   count = var.protect_release_tags ? 1 : 0
 

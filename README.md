@@ -1,20 +1,19 @@
 # terraform-github
 
-Terraform configuration that gives a GitHub repository the same settings as
-[Nullmage/python-base](https://github.com/Nullmage/python-base). It can either
-**create** a new repository or **adopt** an existing one. It also provides
-opt-in [best practices](#best-practices) that go beyond the reference.
-Terraform looks the repository up: if it exists it is adopted, otherwise it is
-created.
+Terraform configuration that applies secure, consistent settings to GitHub
+repositories such as [Nullmage/python-base](https://github.com/Nullmage/python-base).
+It can either **create** a new repository or **adopt** an existing one:
+Terraform looks the repository up, and if it exists it is adopted, otherwise it
+is created.
 
-With default variables the result matches python-base exactly. Every best
-practice is off until you enable it.
+The defaults follow current [best practices](#best-practices). A repository opts
+out of a setting in its own variables file.
 
 ## Prerequisites
 
 - Terraform >= 1.9
 - [GitHub CLI](https://cli.github.com/), logged in (`gh auth login`). It applies
-  the two settings the provider doesn't support (see [Known gaps](#known-gaps)).
+  the settings the provider doesn't support (see [Known gaps](#known-gaps)).
 - A token with admin rights on the target repo, exported as `GITHUB_TOKEN`:
   - classic PAT / `gh auth token`: `repo` and `workflow` scopes (a default `gh auth login` token has both)
   - fine-grained PAT or GitHub App: repository permissions **Administration**,
@@ -83,24 +82,31 @@ missing).
 Creating from the python-base template brings its CI workflow. That workflow's
 `check` job provides the status check the ruleset requires. Without a template
 the repository is initialised with an MIT licence (`license_template`). In that
-case, set `required_status_checks = []` until a CI job called `check` exists,
-or no PR can be merged.
+case, no PR can be merged until you turn these off:
+
+- `required_status_checks = []` until a CI job called `check` exists
+- `enable_codeql_default_setup = false` and
+  `require_code_scanning_results = false` until the repository contains code in
+  `codeql_languages`
 
 ## What is managed
 
 | Area | Setting | Resource |
 |---|---|---|
 | General | public, template repository, Issues ✔, Projects ✔, Wiki ✘, Discussions ✘ | `github_repository` |
-| Pull requests | squash merge only (title = PR title, message = PR body), auto-delete head branches, no auto-merge, no "update branch" suggestion | `github_repository` |
-| Ruleset *Protect main* (default branch) | block deletion, block force push, require PR (0 approvals, squash only), require status check `check` | `github_repository_ruleset` |
+| Pull requests | squash merge only (title = PR title, message = PR body), auto-delete head branches, auto-merge allowed, "update branch" suggested | `github_repository` |
+| Ruleset *Protect main* (default branch) | block deletion and force push, require PR (0 approvals, squash only, resolved conversations, stale approvals dismissed), signed commits, linear history, up-to-date branch, status check `check` from GitHub Actions, no serious CodeQL alerts | `github_repository_ruleset` |
+| Ruleset *Protect release tags* | `v*` tags can't be deleted or moved | `github_repository_ruleset` |
+| Releases | immutable (tag and assets locked once published) | `terraform_data` + `gh api` |
 | Secret scanning | enabled + push protection | `github_repository` |
 | Dependabot | alerts + security updates | `github_repository_vulnerability_alerts`, `github_repository_dependabot_security_updates` |
 | Private vulnerability reporting | enabled | `terraform_data` + `gh api` |
 | CodeQL | default setup (actions, python; default suite) | `terraform_data` + `gh api` |
-| Actions | all actions allowed, **full-length SHA pinning required** | `github_actions_repository_permissions` |
+| Actions | only GitHub-owned, verified and explicitly allowed actions, **full-length SHA pinning required** | `github_actions_repository_permissions` |
 | Workflow token | `GITHUB_TOKEN` read-only, Actions can't approve PRs | `github_workflow_repository_permissions` |
+| Fork pull requests | workflows need approval for all external contributors (public repositories) | `terraform_data` + `gh api` |
 
-Not managed (python-base uses GitHub defaults or nothing): labels,
+Not managed: labels,
 collaborators, environments, webhooks, Pages, autolinks, secrets/variables.
 Repository *content* such as `.github/dependabot.yml` and CI workflows is not
 managed either.
@@ -109,38 +115,75 @@ managed either.
 
 `integrations/github` v6.13 has no support for:
 
-1. **Private vulnerability reporting** and **CodeQL default setup**. These are
-   applied by `terraform_data` resources running `gh api`. They re-run when
-   their inputs change, but drift made in the UI is **not detected**. To
-   re-apply, run `terraform apply -replace=terraform_data.codeql_default_setup`.
+1. **Private vulnerability reporting**, **CodeQL default setup**, **immutable
+   releases**, **fork pull request approval** and the **Actions lockfile
+   policy**. These are applied by `terraform_data` resources running `gh api`.
+   They re-run when their inputs change, but drift made in the UI is **not
+   detected**. To re-apply, run for example
+   `terraform apply -replace=terraform_data.codeql_default_setup`.
    CodeQL default setup fails on a repository without code in
-   `codeql_languages`. Disable it (`enable_codeql_default_setup = false`) until
-   code is pushed.
-2. **Ruleset "require extra approval for unattributed changes"**. It is enabled
-   on python-base (a GitHub default). The provider can't set it, and GitHub
-   keeps its current/default value.
+   `codeql_languages`.
+2. **Removing the Actions lockfile policy.** `require_actions_lockfile = true`
+   creates it, but setting the variable back to `false` leaves it in place.
+   Delete or disable it under Settings > Actions > Policies. Don't use
+   `-replace` on it either: that creates a second policy.
+3. **Ruleset "require an additional approval for unattributed Copilot pull
+   requests"**. GitHub enables it by default and the provider can't set it. It
+   has no effect while `required_approving_review_count` is 0.
 
 `archive_on_destroy = true` (default) means `terraform destroy` **archives**
 the repository and never deletes it.
 
 ## Best practices
 
-### Opt-in via variables
+### On by default
 
 | Variable | Why |
 |---|---|
-| `required_approving_review_count = 1` | Four-eyes principle. Only useful with 2+ maintainers: a solo maintainer can't approve their own PRs. |
-| `dismiss_stale_reviews_on_push`, `require_last_push_approval` | An approval covers the code that is merged, not an earlier revision. |
+| `dismiss_stale_reviews_on_push` | An approval covers the code that is merged, not an earlier revision. Only matters once approvals are required. |
 | `required_review_thread_resolution` | No unresolved review feedback is merged by accident. |
-| `require_code_owner_review` | Owners of sensitive paths (workflows, infra) must approve. Needs a `CODEOWNERS` file. |
-| `strict_required_status_checks` | CI must have run against the latest base branch, which avoids "green PR, red main". Pair with `allow_update_branch` / `allow_auto_merge` to keep it painless. |
+| `strict_required_status_checks` | CI must have run against the latest base branch, which avoids "green PR, red main". `allow_update_branch` and `allow_auto_merge` keep it painless. |
+| `required_status_checks_integration_id` | Only GitHub Actions can report the required checks. Set `null` if another CI system reports them. |
 | `require_signed_commits` | Commits on `main` are verifiably authored (squash merges made in the UI are signed by GitHub). |
 | `require_linear_history` | Makes "no merge commits" an explicit rule instead of a side effect of squash-only. |
 | `require_code_scanning_results` | Blocks merges when CodeQL finds errors or high/critical security alerts. |
-| `protect_release_tags` | Release tags (`v*`) can't be deleted or moved, so published versions are immutable. |
-| `secret_scanning_non_provider_patterns` | Also catches generic secrets such as private keys and connection strings. |
+| `protect_release_tags` | Release tags (`v*`) can't be deleted or moved. |
+| `enable_immutable_releases` | A published release's tag and assets can't be changed. Attach assets to a draft, then publish. |
 | `restrict_actions_to_verified` (+ `allowed_actions_patterns`) | Only GitHub-owned, verified-creator and explicitly allowed actions run. This adds to SHA pinning. |
-| `archive_on_destroy` (**on** by default) | `terraform destroy` can never delete code. |
+| `fork_pr_approval_policy` | A fork PR can't run workflows without approval, even from someone who has contributed before. |
+| `archive_on_destroy` | `terraform destroy` can never delete code. |
+
+### Opt-in
+
+| Variable | When |
+|---|---|
+| `required_approving_review_count = 1` | Four-eyes principle, with 2+ maintainers. A solo maintainer can't approve their own PRs. |
+| `require_last_push_approval` | With 2+ maintainers: someone other than the last pusher must approve. |
+| `require_code_owner_review` | With 2+ maintainers: owners of sensitive paths (workflows, infra) must approve. Needs a `CODEOWNERS` file. |
+| `web_commit_signoff_required` | Projects that use the DCO. |
+| `secret_scanning_non_provider_patterns` | Where GitHub offers it: also catches generic secrets such as private keys and connection strings. On python-base (public, personal account) GitHub accepts the setting but leaves it off. |
+| `require_actions_lockfile` | Once the repository has an Actions lockfile, see below. |
+
+### Actions lockfile
+
+GitHub [recommends](https://docs.github.com/en/actions/reference/security/secure-use)
+a workflow lockfile over SHA pinning alone, because it also locks the actions
+that your actions use. The policy blocks every workflow that isn't in the
+lockfile, so commit the lockfile first:
+
+1. In a checkout of the target repository, on a new branch:
+
+   ```powershell
+   gh extension install github/gh-actions-lock
+   gh actions-lock
+   git add .github/workflows/
+   ```
+
+2. Open a PR and merge it.
+3. Set `require_actions_lockfile = true` in `repos/<repository>.tfvars` and apply.
+
+Run `gh actions-lock` again after adding a workflow or changing a `uses:`.
+Dependabot updates the lockfile in its own PRs. SHA pinning stays required.
 
 ### In the repository itself
 

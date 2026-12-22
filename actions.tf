@@ -20,3 +20,35 @@ resource "github_workflow_repository_permissions" "this" {
   default_workflow_permissions     = "read"
   can_approve_pull_request_reviews = false
 }
+
+# The settings below are not supported by the provider; see the note in
+# security.tf on how gh-applied settings behave.
+
+# Applies to public repositories only.
+resource "terraform_data" "fork_pr_approval" {
+  count = var.visibility == "public" ? 1 : 0
+
+  triggers_replace = [
+    github_repository.this.repo_id,
+    var.fork_pr_approval_policy,
+  ]
+
+  provisioner "local-exec" {
+    command = "gh api --method PUT ${local.repo_api}/actions/permissions/fork-pr-contributor-approval -f approval_policy=${var.fork_pr_approval_policy} --silent"
+  }
+
+  depends_on = [github_actions_repository_permissions.this]
+}
+
+# Create-only: destroying this resource leaves the policy in place on GitHub.
+resource "terraform_data" "actions_lockfile_policy" {
+  count = var.require_actions_lockfile ? 1 : 0
+
+  triggers_replace = [github_repository.this.repo_id]
+
+  provisioner "local-exec" {
+    command = "gh api --method POST ${local.repo_api}/actions/policies -f name=require-lockfile -f enforcement=active -f rules[][type]=require_lockfile --silent"
+  }
+
+  depends_on = [github_actions_repository_permissions.this]
+}

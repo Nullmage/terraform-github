@@ -15,7 +15,8 @@ resource "github_repository_dependabot_security_updates" "this" {
 # Settings not supported by the integrations/github provider (v6.13).
 # Applied with the GitHub CLI, which must be installed and authenticated
 # (gh honours GITHUB_TOKEN/GH_TOKEN). Commands are kept shell-neutral so they
-# run under both cmd.exe (Windows default) and /bin/sh.
+# run under both cmd.exe (Windows default) and /bin/sh. Do not use quotes: cmd.exe
+# passes them on as literal characters.
 # They re-run whenever their inputs change. Drift made in the UI is NOT
 # detected; `terraform apply -replace=terraform_data.<name>` re-applies.
 ###############################################################################
@@ -25,7 +26,7 @@ locals {
 
   codeql_args = var.enable_codeql_default_setup ? join(" ", concat(
     ["-f state=configured", "-f query_suite=default"],
-    [for l in var.codeql_languages : "-f \"languages[]=${l}\""],
+    [for l in var.codeql_languages : "-f languages[]=${l}"],
   )) : "-f state=not-configured"
 }
 
@@ -37,6 +38,17 @@ resource "terraform_data" "private_vulnerability_reporting" {
 
   provisioner "local-exec" {
     command = "gh api --method ${var.enable_private_vulnerability_reporting ? "PUT" : "DELETE"} ${local.repo_api}/private-vulnerability-reporting --silent"
+  }
+}
+
+resource "terraform_data" "immutable_releases" {
+  triggers_replace = [
+    github_repository.this.repo_id,
+    var.enable_immutable_releases,
+  ]
+
+  provisioner "local-exec" {
+    command = "gh api --method ${var.enable_immutable_releases ? "PUT" : "DELETE"} ${local.repo_api}/immutable-releases --silent"
   }
 }
 
@@ -52,4 +64,13 @@ resource "terraform_data" "codeql_default_setup" {
 
   # Default setup runs on GitHub Actions, so configure Actions first.
   depends_on = [github_actions_repository_permissions.this]
+}
+
+# A warning, not an error: a CodeQL workflow in the repository also satisfies
+# the rule.
+check "code_scanning_results_available" {
+  assert {
+    condition     = var.enable_codeql_default_setup || !var.require_code_scanning_results
+    error_message = "require_code_scanning_results is on but CodeQL default setup is off. Unless the repository runs CodeQL from its own workflow, no pull request can be merged. Set require_code_scanning_results = false."
+  }
 }

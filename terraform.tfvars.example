@@ -23,18 +23,19 @@ repository_name = "my-existing-repo"
 # homepage_url = "https://example.com"
 # topics       = ["python"]
 
-# --- Opt-in best practices (see README) ---------------------------------------
-# required_approving_review_count   = 1
-# dismiss_stale_reviews_on_push     = true
-# require_last_push_approval        = true
-# required_review_thread_resolution = true
-# strict_required_status_checks     = true
-# require_signed_commits            = true
-# require_linear_history            = true
-# require_code_scanning_results     = true
-# protect_release_tags              = true
-# allow_auto_merge                  = true
-# allow_update_branch               = true
-# secret_scanning_non_provider_patterns = true
-# restrict_actions_to_verified      = true
-# allowed_actions_patterns          = ["astral-sh/setup-uv@*"]
+# --- With 2+ maintainers (off by default, see README) --------------------------
+# required_approving_review_count = 1
+# require_last_push_approval      = true
+# require_code_owner_review       = true   # needs a CODEOWNERS file
+
+# --- Opt out of a default ------------------------------------------------------
+# No code in the repository yet:
+# enable_codeql_default_setup   = false
+# require_code_scanning_results = false
+# No CI job called "check" yet:
+# required_status_checks = []
+# Third-party actions your workflows use (replaces the default list):
+# allowed_actions_patterns = ["astral-sh/setup-uv@*"]
+
+# --- After committing .github/workflows/actions.lock (see README) --------------
+# require_actions_lockfile = true

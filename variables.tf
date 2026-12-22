@@ -46,7 +46,7 @@ variable "existing_ruleset_id" {
 }
 
 ###############################################################################
-# General settings (defaults mirror Nullmage/python-base)
+# General settings
 ###############################################################################
 
 variable "description" {
@@ -118,6 +118,12 @@ variable "required_status_checks" {
   default     = ["check"]
 }
 
+variable "required_status_checks_integration_id" {
+  description = "ID of the GitHub App that must report the required status checks, so no other app can fake them. 15368 is GitHub Actions. Set null to accept any app."
+  type        = number
+  default     = 15368
+}
+
 ###############################################################################
 # Security
 ###############################################################################
@@ -147,23 +153,24 @@ variable "codeql_languages" {
 }
 
 ###############################################################################
-# Opt-in best practices. Defaults reproduce python-base exactly; see README.
+# Best practices. On by default, except those that need 2+ maintainers, DCO, a
+# file in the target repository or a GitHub plan that offers them; see README.
 ###############################################################################
 
 variable "allow_auto_merge" {
-  description = "Best practice: allow auto-merge so PRs merge as soon as checks pass."
+  description = "Allow auto-merge so PRs merge as soon as checks pass."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "allow_update_branch" {
-  description = "Best practice: always suggest updating PR branches that are behind the base."
+  description = "Always suggest updating PR branches that are behind the base."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "web_commit_signoff_required" {
-  description = "Best practice (DCO projects): require sign-off on web-based commits."
+  description = "Require sign-off on web-based commits (DCO projects)."
   type        = bool
   default     = false
 }
@@ -175,7 +182,7 @@ variable "archive_on_destroy" {
 }
 
 variable "required_approving_review_count" {
-  description = "Best practice (2+ maintainers): number of approving reviews required."
+  description = "Number of approving reviews required (needs 2+ maintainers)."
   type        = number
   default     = 0
 
@@ -186,57 +193,57 @@ variable "required_approving_review_count" {
 }
 
 variable "dismiss_stale_reviews_on_push" {
-  description = "Best practice: dismiss approvals when new commits are pushed."
+  description = "Dismiss approvals when new commits are pushed."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "require_last_push_approval" {
-  description = "Best practice: the most recent push must be approved by someone other than the pusher."
+  description = "The most recent push must be approved by someone other than the pusher."
   type        = bool
   default     = false
 }
 
 variable "required_review_thread_resolution" {
-  description = "Best practice: all review conversations must be resolved before merging."
+  description = "All review conversations must be resolved before merging."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "require_code_owner_review" {
-  description = "Best practice: require review from CODEOWNERS (needs a CODEOWNERS file)."
+  description = "Require review from CODEOWNERS (needs a CODEOWNERS file)."
   type        = bool
   default     = false
 }
 
 variable "strict_required_status_checks" {
-  description = "Best practice: branches must be up to date with the base before merging."
+  description = "Branches must be up to date with the base before merging."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "require_signed_commits" {
-  description = "Best practice: commits on the default branch must have verified signatures."
+  description = "Commits on the default branch must have verified signatures."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "require_linear_history" {
-  description = "Best practice: explicitly forbid merge commits on the default branch."
+  description = "Explicitly forbid merge commits on the default branch."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "require_code_scanning_results" {
-  description = "Best practice: block merges when CodeQL finds errors or high/critical security alerts."
+  description = "Block merges when CodeQL finds errors or high/critical security alerts."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "protect_release_tags" {
-  description = "Best practice: add a tag ruleset preventing deletion or moving of release tags."
+  description = "Add a tag ruleset preventing deletion or moving of release tags."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "release_tag_patterns" {
@@ -246,19 +253,46 @@ variable "release_tag_patterns" {
 }
 
 variable "secret_scanning_non_provider_patterns" {
-  description = "Best practice: also detect generic secrets (private keys, connection strings, ...)."
+  description = "Also detect generic secrets (private keys, connection strings, ...). null leaves it unmanaged. GitHub silently ignores this on repositories where it is not available, such as python-base (public, personal account)."
   type        = bool
-  default     = false
+  default     = null
 }
 
 variable "restrict_actions_to_verified" {
-  description = "Best practice: only allow GitHub-owned actions, verified Marketplace creators and allowed_actions_patterns."
+  description = "Only allow GitHub-owned actions, verified Marketplace creators and allowed_actions_patterns."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "allowed_actions_patterns" {
-  description = "Extra action patterns allowed when restrict_actions_to_verified = true, e.g. [\"astral-sh/setup-uv@*\"]."
+  description = "Extra action patterns allowed when restrict_actions_to_verified = true. The default is the action python-base's CI uses."
   type        = list(string)
-  default     = []
+  default     = ["astral-sh/setup-uv@*"]
+}
+
+variable "fork_pr_approval_policy" {
+  description = "Whose fork pull requests need approval before workflows run (public repositories only, applied with the gh CLI)."
+  type        = string
+  default     = "all_external_contributors"
+
+  validation {
+    condition = contains([
+      "first_time_contributors_new_to_github",
+      "first_time_contributors",
+      "all_external_contributors",
+    ], var.fork_pr_approval_policy)
+    error_message = "fork_pr_approval_policy must be one of: first_time_contributors_new_to_github, first_time_contributors, all_external_contributors."
+  }
+}
+
+variable "enable_immutable_releases" {
+  description = "Lock the tag and assets of every new release once it is published (applied with the gh CLI)."
+  type        = bool
+  default     = true
+}
+
+variable "require_actions_lockfile" {
+  description = "Block workflows that are not covered by .github/workflows/actions.lock (applied with the gh CLI). Commit the lockfile first, see README. Setting this back to false does NOT remove the policy: delete or disable it under Settings > Actions > Policies."
+  type        = bool
+  default     = false
 }

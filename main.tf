@@ -48,8 +48,13 @@ resource "github_repository" "this" {
     secret_scanning_push_protection {
       status = var.enable_secret_scanning ? "enabled" : "disabled"
     }
-    secret_scanning_non_provider_patterns {
-      status = var.enable_secret_scanning && var.secret_scanning_non_provider_patterns ? "enabled" : "disabled"
+    # Only sent when set: GitHub doesn't report it where it isn't available,
+    # which would show up as a change in every plan.
+    dynamic "secret_scanning_non_provider_patterns" {
+      for_each = var.secret_scanning_non_provider_patterns == null ? [] : [var.secret_scanning_non_provider_patterns]
+      content {
+        status = var.enable_secret_scanning && secret_scanning_non_provider_patterns.value ? "enabled" : "disabled"
+      }
     }
   }
 
