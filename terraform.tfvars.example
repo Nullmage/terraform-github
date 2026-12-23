@@ -12,7 +12,6 @@ repository_name = "my-existing-repo"
 # --- Example 2: create a new repository from the python-base template --------
 # owner           = "my-user-or-org"
 # repository_name = "my-new-python-project"
-# is_template     = false
 # template_repository = {
 #   owner      = "Nullmage"
 #   repository = "python-base"

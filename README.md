@@ -70,7 +70,6 @@ second one is created next to it.
 ```hcl
 owner           = "my-user"
 repository_name = "my-new-project"
-is_template     = false
 template_repository = { owner = "Nullmage", repository = "python-base" }
 ```
 
@@ -93,7 +92,7 @@ case, no PR can be merged until you turn these off:
 
 | Area | Setting | Resource |
 |---|---|---|
-| General | public, template repository, Issues ✔, Projects ✔, Wiki ✘, Discussions ✘ | `github_repository` |
+| General | public, Issues ✔, Projects ✔, Wiki ✘, Discussions ✘ | `github_repository` |
 | Pull requests | squash merge only (title = PR title, message = PR body), auto-delete head branches, auto-merge allowed, "update branch" suggested | `github_repository` |
 | Ruleset *Protect main* (default branch) | block deletion and force push, require PR (0 approvals, squash only, resolved conversations, stale approvals dismissed), signed commits, linear history, up-to-date branch, status check `check` from GitHub Actions, no serious CodeQL alerts | `github_repository_ruleset` |
 | Ruleset *Protect release tags* | `v*` tags can't be deleted or moved | `github_repository_ruleset` |

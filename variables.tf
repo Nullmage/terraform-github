@@ -81,7 +81,7 @@ variable "visibility" {
 variable "is_template" {
   description = "Mark the repository as a template repository."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "has_issues" {
