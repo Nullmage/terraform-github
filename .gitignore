@@ -6,10 +6,10 @@ crash.log
 crash.*.log
 *.tfplan
 
-# Your own repository list. Keep it in a separate private git repository.
+# Your own repository list (see README, Usage).
 /repos/
 
-# Stray variables files elsewhere.
+# Variables files outside repos/.
 *.tfvars
 *.tfvars.json
 
