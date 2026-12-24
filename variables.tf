@@ -50,27 +50,26 @@ variable "existing_ruleset_id" {
 ###############################################################################
 
 variable "description" {
-  description = "Repository description."
+  description = "Repository description. Unset keeps the current one; \"\" clears it."
   type        = string
   default     = null
 }
 
 variable "homepage_url" {
-  description = "Repository homepage URL."
+  description = "Repository homepage URL. Unset keeps the current one; \"\" clears it."
   type        = string
   default     = null
 }
 
 variable "topics" {
-  description = "Repository topics."
+  description = "Repository topics. Unset keeps the current ones; [] clears them."
   type        = list(string)
-  default     = []
+  default     = null
 }
 
 variable "visibility" {
-  description = "Repository visibility: public, private or internal. Secret scanning on non-public repos requires GitHub Advanced Security."
+  description = "Repository visibility: public, private or internal. Required, so that adopting a repository never changes it by accident. Secret scanning on non-public repos requires GitHub Advanced Security."
   type        = string
-  default     = "public"
 
   validation {
     condition     = contains(["public", "private", "internal"], var.visibility)

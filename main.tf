@@ -8,6 +8,11 @@ data "github_repository" "existing" {
 locals {
   create_repository = data.github_repository.existing.repo_id == null
   from_template     = local.create_repository && var.template_repository != null
+
+  # Descriptive settings: unset keeps whatever GitHub has.
+  description  = var.description != null ? var.description : data.github_repository.existing.description
+  homepage_url = var.homepage_url != null ? var.homepage_url : data.github_repository.existing.homepage_url
+  topics       = var.topics != null ? var.topics : data.github_repository.existing.topics
 }
 
 import {
@@ -18,9 +23,9 @@ import {
 
 resource "github_repository" "this" {
   name         = var.repository_name
-  description  = var.description
-  homepage_url = var.homepage_url
-  topics       = var.topics
+  description  = local.description
+  homepage_url = local.homepage_url
+  topics       = local.topics
   visibility   = var.visibility
   is_template  = var.is_template
 
@@ -75,5 +80,13 @@ resource "github_repository" "this" {
   lifecycle {
     # Only meaningful at creation time; never force a diff on adopted repos.
     ignore_changes = [auto_init, license_template, template]
+  }
+}
+
+# A warning, not an error: publishing a repository can be intentional.
+check "not_made_public" {
+  assert {
+    condition     = local.create_repository || var.visibility != "public" || data.github_repository.existing.visibility == "public"
+    error_message = "This makes ${var.repository_name} PUBLIC. Anyone will be able to see its code and history. If that is not intended, change visibility before applying."
   }
 }
