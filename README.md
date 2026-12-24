@@ -32,10 +32,11 @@ named after the repository. The workspace keeps the repository's local state
 separate, in `terraform.tfstate.d/<repository>/`.
 
 ```powershell
+# Once
 terraform init
+New-Item -ItemType Directory -Force repos
 
 # Once per repository
-New-Item -ItemType Directory -Force repos
 Copy-Item terraform.tfvars.example repos/my-repo.tfvars   # then edit
 
 terraform workspace select -or-create my-repo
@@ -48,9 +49,11 @@ the plan otherwise.
 
 `repos/` and the state files are ignored by git, because they describe your own
 repositories. Make `repos/` a private git repository of its own to keep its
-history, and back up `terraform.tfstate.d/`. If a state is lost, recreate the workspace, make sure
-`existing_ruleset_id` is set, and apply. The repository and ruleset are
-imported again and the remaining settings are re-applied.
+history, and back up `terraform.tfstate.d/`.
+
+If a state is lost, recreate the workspace, make sure `existing_ruleset_id` is
+set, and apply. The repository and ruleset are imported again and the remaining
+settings are re-applied.
 
 ### Adopt an existing repository
 
@@ -199,7 +202,8 @@ Dependabot updates the lockfile in its own PRs. SHA pinning stays required.
 - Authenticate with a **GitHub App or fine-grained PAT** scoped to the target
   repos rather than a classic PAT.
 - **CI for the configuration**: `terraform fmt -check`, `terraform validate`,
-  `tflint` and `trivy config .` on every PR. `terraform plan` on PR, `apply` on merge.
+  `tflint` and `trivy config .` on every PR. Running `terraform plan` or `apply`
+  in CI also needs remote state and a checkout of your private `repos/` repository.
 - **Keep the provider current**: commit `.terraform.lock.hcl` and let
   Dependabot (`package-ecosystem: terraform`) propose provider bumps. Newer
   versions may add native support for the [Known gaps](#known-gaps).
