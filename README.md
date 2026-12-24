@@ -35,6 +35,7 @@ separate, in `terraform.tfstate.d/<repository>/`.
 terraform init
 
 # Once per repository
+New-Item -ItemType Directory -Force repos
 Copy-Item terraform.tfvars.example repos/my-repo.tfvars   # then edit
 
 terraform workspace select -or-create my-repo
@@ -45,8 +46,9 @@ terraform apply -var-file=repos/my-repo.tfvars
 The workspace name must equal `repository_name`; a variable validation fails
 the plan otherwise.
 
-`repos/*.tfvars` are committed. State files are not: back up
-`terraform.tfstate.d/`. If a state is lost, recreate the workspace, make sure
+`repos/` and the state files are ignored by git, because they describe your own
+repositories. Make `repos/` a private git repository of its own to keep its
+history, and back up `terraform.tfstate.d/`. If a state is lost, recreate the workspace, make sure
 `existing_ruleset_id` is set, and apply. The repository and ruleset are
 imported again and the remaining settings are re-applied.
 

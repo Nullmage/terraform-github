@@ -6,10 +6,12 @@ crash.log
 crash.*.log
 *.tfplan
 
-# repos/<repository>.tfvars are committed (no secrets). Ignore stray tfvars elsewhere.
+# Your own repository list. Keep it in a separate private git repository.
+/repos/
+
+# Stray variables files elsewhere.
 *.tfvars
 *.tfvars.json
-!repos/*.tfvars
 
 # CLI override files
 override.tf
