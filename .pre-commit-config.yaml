@@ -6,7 +6,13 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
       - id: check-yaml
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: detect-private-key
 
   - repo: local
     hooks:
@@ -14,14 +20,14 @@ repos:
         name: terraform fmt
         entry: terraform fmt -recursive
         language: unsupported
-        files: \.(tf|tfvars)$
+        files: \.(tf|tfvars|tftest\.hcl)$
         pass_filenames: false
 
       - id: terraform-validate
         name: terraform validate
         entry: terraform validate
         language: unsupported
-        files: \.tf$
+        files: \.(tf|tftest\.hcl)$
         pass_filenames: false
 
       - id: tflint
@@ -29,4 +35,12 @@ repos:
         entry: tflint --recursive
         language: unsupported
         files: \.(tf|tfvars)$
+        pass_filenames: false
+
+      # Plans only, against a mocked provider: never contacts GitHub.
+      - id: terraform-test
+        name: terraform test
+        entry: terraform test
+        language: unsupported
+        files: \.(tf|tftest\.hcl)$|^tests/fixtures/
         pass_filenames: false
