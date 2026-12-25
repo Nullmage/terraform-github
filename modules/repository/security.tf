@@ -18,7 +18,7 @@ resource "github_repository_dependabot_security_updates" "this" {
 # run under both cmd.exe (Windows default) and /bin/sh. Do not use quotes: cmd.exe
 # passes them on as literal characters.
 # They re-run whenever their inputs change. Drift made in the UI is NOT
-# detected; `terraform apply -replace=terraform_data.<name>` re-applies.
+# detected; see Known gaps in the README for how to re-apply.
 ###############################################################################
 
 locals {
@@ -71,6 +71,6 @@ resource "terraform_data" "codeql_default_setup" {
 check "code_scanning_results_available" {
   assert {
     condition     = var.enable_codeql_default_setup || !var.require_code_scanning_results
-    error_message = "require_code_scanning_results is on but CodeQL default setup is off. Unless the repository runs CodeQL from its own workflow, no pull request can be merged. Set require_code_scanning_results = false."
+    error_message = "${var.name}: require_code_scanning_results is on but CodeQL default setup is off. Unless the repository runs CodeQL from its own workflow, no pull request can be merged. Set require_code_scanning_results = false."
   }
 }

@@ -1,8 +1,13 @@
-# Hooks call the tools directly instead of using antonbabenko/pre-commit-terraform,
-# whose bash scripts do not run reliably on native Windows.
+# The Terraform hooks call the tools directly instead of using
+# antonbabenko/pre-commit-terraform, whose bash scripts do not run reliably on native Windows.
 minimum_pre_commit_version: "4.4.0"
 
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+
   - repo: local
     hooks:
       - id: terraform-fmt
@@ -21,7 +26,7 @@ repos:
 
       - id: tflint
         name: tflint
-        entry: tflint
+        entry: tflint --recursive
         language: unsupported
         files: \.(tf|tfvars)$
         pass_filenames: false

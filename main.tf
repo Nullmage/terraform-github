@@ -1,92 +1,74 @@
-# Look the repository up: if it exists it is adopted (imported), otherwise
-# created. A missing repository yields null attributes, not an error. Once the
-# repository is in state, the import below is a no-op.
+# Look every repository up: if it exists it is adopted (imported), otherwise
+# created. A missing repository yields null attributes, not an error.
 data "github_repository" "existing" {
-  full_name = "${var.owner}/${var.repository_name}"
+  for_each = local.repositories
+
+  full_name = "${var.owner}/${each.key}"
 }
 
-locals {
-  create_repository = data.github_repository.existing.repo_id == null
-  from_template     = local.create_repository && var.template_repository != null
-
-  # Descriptive settings: unset keeps whatever GitHub has.
-  description  = var.description != null ? var.description : data.github_repository.existing.description
-  homepage_url = var.homepage_url != null ? var.homepage_url : data.github_repository.existing.homepage_url
-  topics       = var.topics != null ? var.topics : data.github_repository.existing.topics
-}
-
+# Import blocks belong in the root module, so these can't live in
+# modules/repository. They are no-ops for anything already in state.
 import {
-  for_each = local.create_repository ? toset([]) : toset([var.repository_name])
-  to       = github_repository.this
-  id       = each.value
+  for_each = toset([for name, repository in data.github_repository.existing : name if repository.repo_id != null])
+  to       = module.repositories[each.key].github_repository.this
+  id       = each.key
 }
 
-resource "github_repository" "this" {
-  name         = var.repository_name
-  description  = local.description
-  homepage_url = local.homepage_url
-  topics       = local.topics
-  visibility   = var.visibility
-  is_template  = var.is_template
-
-  # Features
-  has_issues      = var.has_issues
-  has_projects    = var.has_projects
-  has_wiki        = var.has_wiki
-  has_discussions = var.has_discussions
-
-  # Pull requests: squash merge only, using PR title + body
-  allow_squash_merge          = true
-  allow_merge_commit          = false
-  allow_rebase_merge          = false
-  squash_merge_commit_title   = "PR_TITLE"
-  squash_merge_commit_message = "PR_BODY"
-  allow_auto_merge            = var.allow_auto_merge
-  allow_update_branch         = var.allow_update_branch
-  delete_branch_on_merge      = true
-  web_commit_signoff_required = var.web_commit_signoff_required
-
-  security_and_analysis {
-    secret_scanning {
-      status = var.enable_secret_scanning ? "enabled" : "disabled"
-    }
-    secret_scanning_push_protection {
-      status = var.enable_secret_scanning ? "enabled" : "disabled"
-    }
-    # Only sent when set: GitHub doesn't report it where it isn't available,
-    # which would show up as a change in every plan.
-    dynamic "secret_scanning_non_provider_patterns" {
-      for_each = var.secret_scanning_non_provider_patterns[*]
-      content {
-        status = var.enable_secret_scanning && secret_scanning_non_provider_patterns.value ? "enabled" : "disabled"
-      }
-    }
-  }
-
-  # Creation-only settings
-  auto_init        = local.create_repository && !local.from_template
-  license_template = local.create_repository && !local.from_template ? var.license_template : null
-
-  dynamic "template" {
-    for_each = local.from_template ? [var.template_repository] : []
-    content {
-      owner      = template.value.owner
-      repository = template.value.repository
-    }
-  }
-
-  archive_on_destroy = var.archive_on_destroy
-
-  lifecycle {
-    # Only meaningful at creation time; never force a diff on adopted repos.
-    ignore_changes = [auto_init, license_template, template]
-  }
+# Adopt an existing branch ruleset instead of creating a duplicate.
+import {
+  for_each = { for name, settings in local.repositories : name => settings.existing_ruleset_id if settings.existing_ruleset_id != null }
+  to       = module.repositories[each.key].github_repository_ruleset.protect_main
+  id       = "${each.key}:${each.value}"
 }
 
-# A warning, not an error: publishing a repository can be intentional.
-check "not_made_public" {
-  assert {
-    condition     = local.create_repository || var.visibility != "public" || data.github_repository.existing.visibility == "public"
-    error_message = "This makes ${var.repository_name} PUBLIC. Anyone will be able to see its code and history. If that is not intended, change visibility before applying."
+module "repositories" {
+  source   = "./modules/repository"
+  for_each = local.repositories
+
+  name = each.key
+  existing = data.github_repository.existing[each.key].repo_id == null ? null : {
+    description  = data.github_repository.existing[each.key].description
+    homepage_url = data.github_repository.existing[each.key].homepage_url
+    topics       = data.github_repository.existing[each.key].topics
+    visibility   = data.github_repository.existing[each.key].visibility
   }
+
+  template_repository                    = each.value.template_repository
+  license_template                       = each.value.license_template
+  description                            = each.value.description
+  homepage_url                           = each.value.homepage_url
+  topics                                 = each.value.topics
+  visibility                             = each.value.visibility
+  is_template                            = each.value.is_template
+  has_issues                             = each.value.has_issues
+  has_projects                           = each.value.has_projects
+  has_wiki                               = each.value.has_wiki
+  has_discussions                        = each.value.has_discussions
+  required_status_checks                 = each.value.required_status_checks
+  required_status_checks_integration_id  = each.value.required_status_checks_integration_id
+  enable_secret_scanning                 = each.value.enable_secret_scanning
+  enable_private_vulnerability_reporting = each.value.enable_private_vulnerability_reporting
+  enable_codeql_default_setup            = each.value.enable_codeql_default_setup
+  codeql_languages                       = each.value.codeql_languages
+  allow_auto_merge                       = each.value.allow_auto_merge
+  allow_update_branch                    = each.value.allow_update_branch
+  web_commit_signoff_required            = each.value.web_commit_signoff_required
+  archive_on_destroy                     = each.value.archive_on_destroy
+  required_approving_review_count        = each.value.required_approving_review_count
+  dismiss_stale_reviews_on_push          = each.value.dismiss_stale_reviews_on_push
+  require_last_push_approval             = each.value.require_last_push_approval
+  required_review_thread_resolution      = each.value.required_review_thread_resolution
+  require_code_owner_review              = each.value.require_code_owner_review
+  strict_required_status_checks          = each.value.strict_required_status_checks
+  require_signed_commits                 = each.value.require_signed_commits
+  require_linear_history                 = each.value.require_linear_history
+  require_code_scanning_results          = each.value.require_code_scanning_results
+  protect_release_tags                   = each.value.protect_release_tags
+  release_tag_patterns                   = each.value.release_tag_patterns
+  secret_scanning_non_provider_patterns  = each.value.secret_scanning_non_provider_patterns
+  restrict_actions_to_verified           = each.value.restrict_actions_to_verified
+  allowed_actions_patterns               = each.value.allowed_actions_patterns
+  fork_pr_approval_policy                = each.value.fork_pr_approval_policy
+  enable_immutable_releases              = each.value.enable_immutable_releases
+  require_actions_lockfile               = each.value.require_actions_lockfile
 }

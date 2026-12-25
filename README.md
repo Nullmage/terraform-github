@@ -7,7 +7,7 @@ Terraform looks the repository up, and if it exists it is adopted, otherwise it
 is created.
 
 The defaults follow current [best practices](#best-practices). A repository opts
-out of a setting in its own variables file.
+out of a setting in its own YAML file.
 
 ## Prerequisites
 
@@ -24,44 +24,54 @@ out of a setting in its own variables file.
 $env:GITHUB_TOKEN = gh auth token     # bash: export GITHUB_TOKEN="$(gh auth token)"
 ```
 
+## Layout
+
+| Path | Contents |
+|---|---|
+| `*.tf` | Root module: loads the configuration, adopts what already exists and calls the modules |
+| [`modules/repository`](modules/repository) | Everything that is managed for one repository |
+| `repos/` | Your configuration, one YAML file per repository (not in this git repository) |
+
 ## Usage
 
-Each managed repository has its own variables file, `repos/<repository>.tfvars`,
-and its own [workspace](https://developer.hashicorp.com/terraform/language/state/workspaces)
-named after the repository. The workspace keeps the repository's local state
-separate, in `terraform.tfstate.d/<repository>/`.
+Each managed repository is described by one file, `repos/<repository>.yml`. The
+file name is the repository name. All repositories share one state and belong to
+one owner, set in `terraform.tfvars`.
 
 ```powershell
 # Once
 terraform init
 New-Item -ItemType Directory -Force repos
+Copy-Item terraform.tfvars.example terraform.tfvars       # then edit
 
 # Once per repository
-Copy-Item terraform.tfvars.example repos/my-repo.tfvars   # then edit
+Copy-Item repository.yml.example repos/my-repo.yml        # then edit
 
-terraform workspace select -or-create my-repo
-terraform plan  -var-file=repos/my-repo.tfvars
-terraform apply -var-file=repos/my-repo.tfvars
+terraform plan
+terraform apply
 ```
 
-The workspace name must equal `repository_name`; a variable validation fails
-the plan otherwise.
+[modules/repository/variables.tf](modules/repository/variables.tf) describes the
+settings; `existing_ruleset_id` (see below) is the only one not listed there. The
+plan fails if a file contains an unknown setting.
 
-`repos/` and the state files are ignored by git, because they describe your own
-repositories. Make `repos/` a private git repository of its own to keep its
-history, and back up `terraform.tfstate.d/`.
+`repos/`, `terraform.tfvars` and the state are ignored by git, because they
+describe your own repositories. Make `repos/` a private git repository of its
+own to keep its history, and back up `terraform.tfstate`. The pre-commit hooks
+here don't run for that repository, so give it its own `.pre-commit-config.yaml`
+with the `check-yaml` hook. Files starting with a dot are not read as repositories.
 
-If a state is lost, recreate the workspace, make sure `existing_ruleset_id` is
-set, and apply. The repository and ruleset are imported again and the remaining
-settings are re-applied.
+If the state is lost, set `existing_ruleset_id` for every repository and apply.
+The repositories and those rulesets are imported again and the remaining
+settings are re-applied. Delete the *Protect release tags* rulesets first, or
+they are duplicated.
 
 ### Adopt an existing repository
 
-```hcl
-owner           = "my-user"
-repository_name = "my-repo"
-visibility      = "private"   # the visibility it has today
-# existing_ruleset_id = 12345678   # if the repo already has a default-branch ruleset
+```yaml
+# repos/my-repo.yml
+visibility: private   # the visibility it has today
+# existing_ruleset_id: 12345678   # if the repo already has a default-branch ruleset
 ```
 
 The repository exists, so an `import` block brings it into state. Check the
@@ -71,7 +81,7 @@ destroy or replace. Read the in-place updates too:
 - `visibility` must not change unless you mean it to. It has no default, and the
   plan warns when it would make a repository public.
 - Issues, Projects, the wiki and Discussions switch to the defaults
-  [below](#what-is-managed). Opt out with `has_wiki = true` and so on.
+  [below](#what-is-managed). Opt out with `has_wiki: true` and so on.
 - `description`, `homepage_url` and `topics` keep their current values unless
   you set them. Set `""` or `[]` to clear them.
 
@@ -84,11 +94,12 @@ second one is created next to it.
 
 ### Create a new repository
 
-```hcl
-owner           = "my-user"
-repository_name = "my-new-project"
-visibility      = "public"
-template_repository = { owner = "Nullmage", repository = "python-base" }
+```yaml
+# repos/my-new-project.yml
+visibility: public
+template_repository:
+  owner: Nullmage
+  repository: python-base
 ```
 
 The repository doesn't exist, so the plan shows `will be created`. If you
@@ -101,10 +112,30 @@ Creating from the python-base template brings its CI workflow. That workflow's
 the repository is initialised with an MIT licence (`license_template`). In that
 case, no PR can be merged until you turn these off:
 
-- `required_status_checks = []` until a CI job called `check` exists
-- `enable_codeql_default_setup = false` and
-  `require_code_scanning_results = false` until the repository contains code in
+- `required_status_checks: []` until a CI job called `check` exists
+- `enable_codeql_default_setup: false` and
+  `require_code_scanning_results: false` until the repository contains code in
   `codeql_languages`
+
+### Stop managing or rename a repository
+
+> [!WARNING]
+> Deleting or renaming a file in `repos/` **archives** that repository on the
+> next apply, or deletes it if it was applied with `archive_on_destroy: false`.
+
+Change the state first. These commands are for bash or PowerShell 7.3+; Windows
+PowerShell 5.1 needs `\"` instead of `"` inside the single quotes.
+
+```powershell
+# Stop managing it, then delete repos/my-repo.yml
+terraform state rm 'module.repositories["my-repo"]'
+
+# Rename it on GitHub first, then run this and rename the file to repos/new-name.yml
+terraform state mv 'module.repositories["my-repo"]' 'module.repositories["new-name"]'
+```
+
+Check the plan after a rename: it must not create, replace or destroy the
+repository.
 
 ## What is managed
 
@@ -136,8 +167,10 @@ managed either.
    releases** and **fork pull request approval**. These are applied by `terraform_data` resources running `gh api`.
    They re-run when their inputs change, but drift made in the UI is **not
    detected**. To re-apply, run for example
-   `terraform apply -replace=terraform_data.codeql_default_setup`.
-2. **Actions lockfile policy.** `require_actions_lockfile = true` creates it,
+   `terraform apply -replace='module.repositories["my-repo"].terraform_data.codeql_default_setup'`
+   (for quoting in Windows PowerShell 5.1, see
+   [above](#stop-managing-or-rename-a-repository)).
+2. **Actions lockfile policy.** `require_actions_lockfile: true` creates it,
    also with `gh api`, but setting the variable back to `false` leaves it in place.
    Delete or disable it under Settings > Actions > Policies. Don't use
    `-replace` on it either: that creates a second policy.
@@ -145,8 +178,8 @@ managed either.
    requests"**. GitHub enables it by default and the provider can't set it. It
    has no effect while `required_approving_review_count` is 0.
 
-`archive_on_destroy = true` (default) means `terraform destroy` **archives**
-the repository and never deletes it.
+`archive_on_destroy: true` (default) means `terraform destroy` **archives**
+every managed repository and never deletes it.
 
 ## Best practices
 
@@ -171,7 +204,7 @@ the repository and never deletes it.
 
 | Variable | When |
 |---|---|
-| `required_approving_review_count = 1` | Four-eyes principle, with 2+ maintainers. A solo maintainer can't approve their own PRs. |
+| `required_approving_review_count: 1` | Four-eyes principle, with 2+ maintainers. A solo maintainer can't approve their own PRs. |
 | `require_last_push_approval` | With 2+ maintainers: someone other than the last pusher must approve. |
 | `require_code_owner_review` | With 2+ maintainers: owners of sensitive paths (workflows, infra) must approve. Needs a `CODEOWNERS` file. |
 | `web_commit_signoff_required` | Projects that use the DCO. |
@@ -194,7 +227,7 @@ lockfile, so commit the lockfile first:
    ```
 
 2. Open a PR and merge it.
-3. Set `require_actions_lockfile = true` in `repos/<repository>.tfvars` and apply.
+3. Set `require_actions_lockfile: true` in `repos/<repository>.yml` and apply.
 
 Run `gh actions-lock` again after adding a workflow or changing a `uses:`.
 Dependabot updates the lockfile in its own PRs. SHA pinning stays required.
@@ -211,11 +244,9 @@ Dependabot updates the lockfile in its own PRs. SHA pinning stays required.
 ### For this Terraform project
 
 - **Run the tests** after changing the configuration. They only plan, against a
-  mocked provider, so they never contact GitHub or run `gh`. They need the
-  `default` workspace:
+  mocked provider, so they never contact GitHub or run `gh`:
 
   ```powershell
-  terraform workspace select default
   terraform test
   ```
 
@@ -224,11 +255,8 @@ Dependabot updates the lockfile in its own PRs. SHA pinning stays required.
 - Authenticate with a **GitHub App or fine-grained PAT** scoped to the target
   repos rather than a classic PAT.
 - **CI for the configuration**: `terraform fmt -check`, `terraform validate`,
-  `tflint` and `trivy config .` on every PR. Running `terraform plan` or `apply`
+  `tflint --recursive` and `trivy config .` on every PR. Running `terraform plan` or `apply`
   in CI also needs remote state and a checkout of your private `repos/` repository.
 - **Keep the provider current**: commit `.terraform.lock.hcl` and let
   Dependabot (`package-ecosystem: terraform`) propose provider bumps. Newer
   versions may add native support for the [Known gaps](#known-gaps).
-- With many near-identical repositories, consider a single state instead of one
-  workspace per repository: wrap this configuration in a module and call it with
-  `for_each` over a map of repositories.

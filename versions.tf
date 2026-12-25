@@ -1,6 +1,6 @@
 terraform {
   # 1.7+: `for_each` on `import` blocks (conditional adoption).
-  # 1.9+: variable validation that references terraform.workspace.
+  # 1.9+: variable validation that references other variables.
   required_version = ">= 1.9"
 
   required_providers {
@@ -15,13 +15,13 @@ terraform {
   #
   # backend "s3" {
   #   bucket       = "my-terraform-state"
-  #   key          = "github/python-base-settings.tfstate"
+  #   key          = "github/terraform.tfstate"
   #   region       = "eu-north-1"
   #   use_lockfile = true
   # }
   #
   # cloud {
   #   organization = "my-org"
-  #   workspaces { name = "github-repo-settings" }
+  #   workspaces { name = "github" }
   # }
 }
