@@ -1,0 +1,39 @@
+# Copy to repos/<repository>.yml and adjust (see README, Usage). The file name is
+# the repository name. All settings: modules/repository/variables.tf.
+
+# An existing repository is adopted (imported); a missing one is created.
+
+# public, private or internal; must match an existing repository unless you want
+# to change it
+visibility: ""
+
+# --- Adopting: existing branch ruleset -----------------------------------------
+# Adopt it instead of creating a duplicate (gh api repos/OWNER/REPO/rulesets):
+# existing_ruleset_id: 12345678
+
+# --- Creating: start from the python-base template -----------------------------
+# template_repository:
+#   owner: Nullmage
+#   repository: python-base
+
+# --- Descriptive settings (unset keeps what GitHub has) ------------------------
+# description: My project
+# homepage_url: https://example.com
+# topics: [python]
+
+# --- With 2+ maintainers (off by default, see README) --------------------------
+# required_approving_review_count: 1
+# require_last_push_approval: true
+# require_code_owner_review: true   # needs a CODEOWNERS file
+
+# --- Opt out of a default ------------------------------------------------------
+# No code in the repository yet:
+# enable_codeql_default_setup: false
+# require_code_scanning_results: false
+# No CI job called "check" yet:
+# required_status_checks: []
+# Third-party actions your workflows use (replaces the default list):
+# allowed_actions_patterns: ["my-org/my-action@*"]
+
+# --- After committing .github/workflows/actions.lock (see README) --------------
+# require_actions_lockfile: true

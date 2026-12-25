@@ -1,14 +1,21 @@
-output "full_name" {
-  description = "owner/name of the configured repository."
-  value       = github_repository.this.full_name
-}
+output "repositories" {
+  description = "The managed repositories, by name."
+  value = {
+    for name, repository in module.repositories : name => {
+      full_name                 = repository.full_name
+      html_url                  = repository.html_url
+      default_branch_ruleset_id = repository.default_branch_ruleset_id
+    }
+  }
 
-output "html_url" {
-  description = "Web URL of the repository."
-  value       = github_repository.this.html_url
-}
+  # Without files, every repository in state would be archived.
+  precondition {
+    condition     = length(local.repository_files) > 0
+    error_message = "No repository files (*.yml) found in ${var.repositories_path}/."
+  }
 
-output "default_branch_ruleset_id" {
-  description = "ID of the 'Protect main' ruleset."
-  value       = github_repository_ruleset.protect_main.ruleset_id
+  precondition {
+    condition     = length(local.unknown_repository_settings) == 0
+    error_message = "Unknown settings in ${var.repositories_path}/: ${join(", ", local.unknown_repository_settings)}."
+  }
 }

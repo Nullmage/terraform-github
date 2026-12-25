@@ -1,10 +1,3 @@
-# Adopt an existing branch ruleset instead of creating a duplicate.
-import {
-  for_each = var.existing_ruleset_id == null ? toset([]) : toset([tostring(var.existing_ruleset_id)])
-  to       = github_repository_ruleset.protect_main
-  id       = "${var.repository_name}:${each.value}"
-}
-
 resource "github_repository_ruleset" "protect_main" {
   name        = "Protect main"
   repository  = github_repository.this.name
