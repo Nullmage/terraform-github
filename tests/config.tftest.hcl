@@ -65,7 +65,7 @@ run "reject_unknown_settings" {
     values = { repo_id = null, visibility = null, topics = null }
   }
 
-  expect_failures = [output.repositories]
+  expect_failures = [data.github_repository.existing["typo"]]
 }
 
 run "reject_missing_directory" {

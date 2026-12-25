@@ -4,6 +4,14 @@ data "github_repository" "existing" {
   for_each = local.repositories
 
   full_name = "${var.owner}/${each.key}"
+
+  lifecycle {
+    # Misspelled settings would otherwise be ignored.
+    precondition {
+      condition     = length(local.unknown_repository_settings[each.key]) == 0
+      error_message = "Unknown settings for ${each.key} in ${var.repositories_path}/: ${join(", ", local.unknown_repository_settings[each.key])}."
+    }
+  }
 }
 
 # Import blocks belong in the root module, so these can't live in
@@ -26,12 +34,8 @@ module "repositories" {
   for_each = local.repositories
 
   name = each.key
-  existing = data.github_repository.existing[each.key].repo_id == null ? null : {
-    description  = data.github_repository.existing[each.key].description
-    homepage_url = data.github_repository.existing[each.key].homepage_url
-    topics       = data.github_repository.existing[each.key].topics
-    visibility   = data.github_repository.existing[each.key].visibility
-  }
+  # The variable's type picks the attributes the module needs.
+  existing = data.github_repository.existing[each.key].repo_id == null ? null : data.github_repository.existing[each.key]
 
   template_repository                    = each.value.template_repository
   license_template                       = each.value.license_template

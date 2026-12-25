@@ -2,9 +2,11 @@
 # var.repositories_path. Files starting with a dot, such as
 # .pre-commit-config.yaml, are skipped.
 locals {
+  repositories_dir = "${path.root}/${var.repositories_path}"
+
   repository_files = {
-    for file in fileset("${path.root}/${var.repositories_path}", "[^.]*.{yml,yaml}") :
-    replace(file, "/\\.ya?ml$/", "") => yamldecode(file("${path.root}/${var.repositories_path}/${file}"))
+    for file in fileset(local.repositories_dir, "[^.]*.{yml,yaml}") :
+    replace(file, "/\\.ya?ml$/", "") => yamldecode(file("${local.repositories_dir}/${file}"))
   }
 
   # Every setting a file may contain. null means the default in
@@ -60,10 +62,9 @@ locals {
     name => merge(local.repository_settings, settings)
   }
 
-  # Misspelled settings would otherwise be ignored. See outputs.tf.
-  unknown_repository_settings = flatten([
-    for name, settings in local.repository_files : [
-      for key in setsubtract(try(keys(settings), []), keys(local.repository_settings)) : "${name}: ${key}"
-    ]
-  ])
+  # Rejected in main.tf.
+  unknown_repository_settings = {
+    for name, settings in local.repository_files :
+    name => setsubtract(try(keys(settings), []), keys(local.repository_settings))
+  }
 }
