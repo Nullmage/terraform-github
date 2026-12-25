@@ -60,12 +60,24 @@ settings are re-applied.
 ```hcl
 owner           = "my-user"
 repository_name = "my-repo"
+visibility      = "private"   # the visibility it has today
 # existing_ruleset_id = 12345678   # if the repo already has a default-branch ruleset
 ```
 
 The repository exists, so an `import` block brings it into state. Check the
 plan: it must show `will be imported` and in-place updates only, never a
-destroy or replace.
+destroy or replace. Read the in-place updates too:
+
+- `visibility` must not change unless you mean it to. It has no default, and the
+  plan warns when it would make a repository public.
+- Issues, Projects, the wiki and Discussions switch to the defaults
+  [below](#what-is-managed). Opt out with `has_wiki = true` and so on.
+- `description`, `homepage_url` and `topics` keep their current values unless
+  you set them. Set `""` or `[]` to clear them.
+
+**Private repositories** need a paid GitHub plan for some of these settings. On
+GitHub Free, rulesets are refused, so the apply fails partway through.
+
 If the repo already has a branch ruleset, set `existing_ruleset_id`
 (`gh api repos/OWNER/REPO/rulesets`) so that ruleset is adopted. Otherwise a
 second one is created next to it.
@@ -75,6 +87,7 @@ second one is created next to it.
 ```hcl
 owner           = "my-user"
 repository_name = "my-new-project"
+visibility      = "public"
 template_repository = { owner = "Nullmage", repository = "python-base" }
 ```
 
@@ -97,7 +110,7 @@ case, no PR can be merged until you turn these off:
 
 | Area | Setting | Resource |
 |---|---|---|
-| General | public, Issues ✔, Projects ✔, Wiki ✘, Discussions ✘ | `github_repository` |
+| General | visibility (required, no default), Issues ✔, Projects ✔, Wiki ✘, Discussions ✘ | `github_repository` |
 | Pull requests | squash merge only (title = PR title, message = PR body), auto-delete head branches, auto-merge allowed, "update branch" suggested | `github_repository` |
 | Ruleset *Protect main* (default branch) | block deletion and force push, require PR (0 approvals, squash only, resolved conversations, stale approvals dismissed), signed commits, linear history, up-to-date branch, status check `check` from GitHub Actions, no serious CodeQL alerts | `github_repository_ruleset` |
 | Ruleset *Protect release tags* | `v*` tags can't be deleted or moved | `github_repository_ruleset` |
@@ -196,6 +209,15 @@ Dependabot updates the lockfile in its own PRs. SHA pinning stays required.
   python-base already does this.
 
 ### For this Terraform project
+
+- **Run the tests** after changing the configuration. They only plan, against a
+  mocked provider, so they never contact GitHub or run `gh`. They need the
+  `default` workspace:
+
+  ```powershell
+  terraform workspace select default
+  terraform test
+  ```
 
 - **Remote state with locking** (see the commented block in [versions.tf](versions.tf)).
   The state contains repository metadata and must not be lost.

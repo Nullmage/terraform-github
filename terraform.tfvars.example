@@ -5,6 +5,7 @@
 # --- Example 1: adopt an existing repository ---------------------------------
 owner           = "my-user-or-org"
 repository_name = "my-existing-repo"
+visibility      = "" # public, private or internal; must match an existing repository unless you want to change it
 # If the repo already has a branch ruleset, adopt it instead of creating a
 # duplicate (gh api repos/OWNER/REPO/rulesets):
 # existing_ruleset_id = 12345678
@@ -12,12 +13,13 @@ repository_name = "my-existing-repo"
 # --- Example 2: create a new repository from the python-base template --------
 # owner           = "my-user-or-org"
 # repository_name = "my-new-python-project"
+# visibility      = "" # public, private or internal
 # template_repository = {
 #   owner      = "Nullmage"
 #   repository = "python-base"
 # }
 
-# --- Optional metadata --------------------------------------------------------
+# --- Descriptive settings (unset keeps what GitHub has) ------------------------
 # description  = "My project"
 # homepage_url = "https://example.com"
 # topics       = ["python"]
