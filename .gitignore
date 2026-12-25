@@ -9,7 +9,7 @@ crash.*.log
 # Your own repository list (see README, Usage).
 /repos/
 
-# Variables files outside repos/.
+# Variables files, such as terraform.tfvars.
 *.tfvars
 *.tfvars.json
 

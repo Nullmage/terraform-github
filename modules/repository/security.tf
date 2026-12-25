@@ -71,6 +71,6 @@ resource "terraform_data" "codeql_default_setup" {
 check "code_scanning_results_available" {
   assert {
     condition     = var.enable_codeql_default_setup || !var.require_code_scanning_results
-    error_message = "${var.name}: require_code_scanning_results is on but CodeQL default setup is off. Unless the repository runs CodeQL from its own workflow, no pull request can be merged. Set require_code_scanning_results = false."
+    error_message = "${var.name}: require_code_scanning_results is on but CodeQL default setup is off. Unless the repository runs CodeQL from its own workflow, no pull request can be merged. Set require_code_scanning_results to false."
   }
 }

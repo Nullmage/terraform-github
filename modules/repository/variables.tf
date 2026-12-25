@@ -197,7 +197,7 @@ variable "required_approving_review_count" {
 
   validation {
     condition     = var.required_approving_review_count >= 0 && var.required_approving_review_count <= 10
-    error_message = "required_approving_review_count must be between 0 and 10."
+    error_message = "${var.name}: required_approving_review_count must be between 0 and 10."
   }
 }
 
@@ -303,7 +303,7 @@ variable "fork_pr_approval_policy" {
       "first_time_contributors",
       "all_external_contributors",
     ], var.fork_pr_approval_policy)
-    error_message = "fork_pr_approval_policy must be one of: first_time_contributors_new_to_github, first_time_contributors, all_external_contributors."
+    error_message = "${var.name}: fork_pr_approval_policy must be one of: first_time_contributors_new_to_github, first_time_contributors, all_external_contributors."
   }
 }
 

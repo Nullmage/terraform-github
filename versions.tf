@@ -1,6 +1,6 @@
 terraform {
   # 1.7+: `for_each` on `import` blocks (conditional adoption).
-  # 1.9+: variable validation that references other variables.
+  # 1.9+: required by modules/repository.
   required_version = ">= 1.9"
 
   required_providers {
