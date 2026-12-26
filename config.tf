@@ -1,8 +1,19 @@
+# The default workspace manages var.owner. Any other workspace manages the owner it
+# is named after, which keeps the files and state of each owner together.
+locals {
+  workspace       = var.workspace != null ? var.workspace : terraform.workspace
+  named_workspace = local.workspace != "default"
+
+  owner             = local.named_workspace ? local.workspace : var.owner
+  repositories_path = local.named_workspace ? "${var.owners_path}/${local.owner}/repos" : var.repositories_path
+  organization_path = local.named_workspace ? "${var.owners_path}/${local.owner}/organization.yml" : var.organization_file
+}
+
 # Each managed repository is described by one YAML file, <repository>.yml, in
-# var.repositories_path. Files starting with a dot, such as
+# local.repositories_path. Files starting with a dot, such as
 # .pre-commit-config.yaml, are skipped.
 locals {
-  repositories_dir = "${path.root}/${var.repositories_path}"
+  repositories_dir = "${path.root}/${local.repositories_path}"
 
   repository_files = {
     for file in fileset(local.repositories_dir, "[^.]*.{yml,yaml}") :

@@ -1,0 +1,2 @@
+visibility: public
+allowed_actions_patterns: ["my-org/my-action@*"]

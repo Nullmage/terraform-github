@@ -167,3 +167,20 @@ run "warn_when_made_public" {
 
   expect_failures = [check.not_made_public]
 }
+
+run "organization_restricts_actions" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    organization_restricts_actions = true
+  }
+
+  assert {
+    condition     = length(github_actions_repository_permissions.this) == 0 && github_workflow_repository_permissions.this.default_workflow_permissions == "read"
+    error_message = "Only the allowed actions must be left to the organization."
+  }
+}

@@ -1,0 +1,326 @@
+# A variable with a default is not nullable, so passing null means "use the default".
+# The exceptions are variables where null has a meaning of its own.
+
+###############################################################################
+# Target organization
+###############################################################################
+
+variable "existing" {
+  description = "The organization's current settings, as returned by GitHub's REST API. The caller must also import the settings."
+  type = object({
+    id                             = number
+    login                          = string
+    billing_email                  = string
+    name                           = optional(string)
+    description                    = optional(string)
+    company                        = optional(string)
+    blog                           = optional(string)
+    email                          = optional(string)
+    location                       = optional(string)
+    twitter_username               = optional(string)
+    two_factor_requirement_enabled = optional(bool)
+    plan                           = optional(object({ name = string }))
+  })
+}
+
+variable "existing_members" {
+  description = "Current role (admin or member) by lower-case login. Only the owners if var.members is null."
+  type        = map(string)
+  default     = {}
+  nullable    = false
+}
+
+variable "existing_teams" {
+  description = "Current settings of the teams in var.teams that already exist, by name. The caller must also import them."
+  type = map(object({
+    description = optional(string)
+    privacy     = optional(string)
+  }))
+  default  = {}
+  nullable = false
+}
+
+variable "repository_names" {
+  description = "Names of the repositories managed by the caller, so that they are created before a team gets access to them."
+  type        = map(string)
+  default     = {}
+  nullable    = false
+}
+
+###############################################################################
+# Profile
+###############################################################################
+
+variable "billing_email" {
+  description = "Billing email address. Unset keeps the current one. It can't be cleared here, only on GitHub."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.billing_email != ""
+    error_message = "${var.existing.login}: billing_email can't be empty, because the provider can't clear it. Remove the setting and clear it on GitHub."
+  }
+}
+
+variable "name" {
+  description = "Display name. Unset keeps the current one. It can't be cleared here, only on GitHub."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.name != ""
+    error_message = "${var.existing.login}: name can't be empty, because the provider can't clear it. Remove the setting and clear it on GitHub."
+  }
+}
+
+variable "description" {
+  description = "Description of the organization. Unset keeps the current one. It can't be cleared here, only on GitHub."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.description != ""
+    error_message = "${var.existing.login}: description can't be empty, because the provider can't clear it. Remove the setting and clear it on GitHub."
+  }
+}
+
+variable "company" {
+  description = "Company name. Unset keeps the current one. It can't be cleared here, only on GitHub."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.company != ""
+    error_message = "${var.existing.login}: company can't be empty, because the provider can't clear it. Remove the setting and clear it on GitHub."
+  }
+}
+
+variable "blog" {
+  description = "Website URL. Unset keeps the current one. It can't be cleared here, only on GitHub."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.blog != ""
+    error_message = "${var.existing.login}: blog can't be empty, because the provider can't clear it. Remove the setting and clear it on GitHub."
+  }
+}
+
+variable "email" {
+  description = "Public email address. Unset keeps the current one. It can't be cleared here, only on GitHub."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.email != ""
+    error_message = "${var.existing.login}: email can't be empty, because the provider can't clear it. Remove the setting and clear it on GitHub."
+  }
+}
+
+variable "location" {
+  description = "Location. Unset keeps the current one. It can't be cleared here, only on GitHub."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.location != ""
+    error_message = "${var.existing.login}: location can't be empty, because the provider can't clear it. Remove the setting and clear it on GitHub."
+  }
+}
+
+variable "twitter_username" {
+  description = "X (Twitter) username. Unset keeps the current one. It can't be cleared here, only on GitHub."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.twitter_username != ""
+    error_message = "${var.existing.login}: twitter_username can't be empty, because the provider can't clear it. Remove the setting and clear it on GitHub."
+  }
+}
+
+###############################################################################
+# Member privileges
+###############################################################################
+
+variable "default_repository_permission" {
+  description = "What members can do in every repository without being given access: none, read, write or admin. Required, because lowering it can remove members' access to private repositories and delete their private forks."
+  type        = string
+
+  validation {
+    condition     = contains(["none", "read", "write", "admin"], coalesce(var.default_repository_permission, "unset"))
+    error_message = "${var.existing.login}: default_repository_permission must be set to one of: none, read, write, admin."
+  }
+}
+
+variable "members_can_create_public_repositories" {
+  description = "Members can create public repositories."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "members_can_create_private_repositories" {
+  description = "Members can create private repositories. Without public repositories, this needs GitHub Enterprise Cloud."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "members_can_create_internal_repositories" {
+  description = "Members can create internal repositories (GitHub Enterprise only)."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "members_can_create_public_pages" {
+  description = "Members can publish public GitHub Pages sites."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "members_can_create_private_pages" {
+  description = "Members can publish private GitHub Pages sites."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "members_can_fork_private_repositories" {
+  description = "Members can fork private repositories."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "has_organization_projects" {
+  description = "Enable projects for the organization."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
+variable "has_repository_projects" {
+  description = "Allow projects in the organization's repositories."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
+variable "web_commit_signoff_required" {
+  description = "Require sign-off on web-based commits in every repository (DCO projects)."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+###############################################################################
+# Actions
+###############################################################################
+
+variable "restrict_actions_to_verified" {
+  description = "Only allow GitHub-owned actions, verified Marketplace creators and allowed_actions_patterns."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
+variable "allowed_actions_patterns" {
+  description = "Extra action patterns allowed when restrict_actions_to_verified = true. The default is the action python-base's CI uses."
+  type        = list(string)
+  default     = ["astral-sh/setup-uv@*"]
+  nullable    = false
+}
+
+variable "fork_pr_approval_policy" {
+  description = "Whose fork pull requests need approval before workflows run (public repositories only, applied with the gh CLI)."
+  type        = string
+  default     = "all_external_contributors"
+  nullable    = false
+
+  validation {
+    condition = contains([
+      "first_time_contributors_new_to_github",
+      "first_time_contributors",
+      "all_external_contributors",
+    ], var.fork_pr_approval_policy)
+    error_message = "${var.existing.login}: fork_pr_approval_policy must be one of: first_time_contributors_new_to_github, first_time_contributors, all_external_contributors."
+  }
+}
+
+###############################################################################
+# Security
+###############################################################################
+
+variable "enable_private_secret_scanning" {
+  description = "New private and internal repositories start with secret scanning and push protection. Turns on GitHub Advanced Security for them, which uses paid licences."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+###############################################################################
+# Rulesets for every repository. Off by default: they need GitHub Team or
+# Enterprise and also cover repositories that aren't managed here.
+###############################################################################
+
+variable "protect_default_branches" {
+  description = "Add a ruleset that blocks deleting and force-pushing default branches and requires a pull request."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "protect_release_tags" {
+  description = "Add a tag ruleset preventing deletion or moving of release tags."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "release_tag_patterns" {
+  description = "Tag patterns protected when protect_release_tags = true."
+  type        = list(string)
+  default     = ["refs/tags/v*"]
+  nullable    = false
+}
+
+###############################################################################
+# Members and teams
+###############################################################################
+
+variable "members" {
+  description = "Role (admin or member) by lower-case login. Someone who is new is invited, and someone who is no longer listed is removed from the organization. Members who were never listed are left alone. null manages no members."
+  type        = map(string)
+  default     = null
+
+  validation {
+    condition     = alltrue([for role in values(coalesce(var.members, {})) : contains(["admin", "member"], coalesce(role, "unset"))])
+    error_message = "${var.existing.login}: the role of every member must be admin or member."
+  }
+
+  validation {
+    condition     = var.members == null || contains(values(coalesce(var.members, {})), "admin")
+    error_message = "${var.existing.login}: members must list at least one admin."
+  }
+}
+
+variable "teams" {
+  description = "Teams by name, with lower-case logins. Unset description and privacy keep the current ones; a new team is visible to all members (closed). If anyone is listed in members or maintainers, everyone else is removed from the team. repositories maps a repository to pull, triage, push, maintain, admin or a custom role."
+  type = map(object({
+    description  = optional(string)
+    privacy      = optional(string)
+    members      = optional(set(string), [])
+    maintainers  = optional(set(string), [])
+    repositories = optional(map(string), {})
+  }))
+  default  = {}
+  nullable = false
+
+  validation {
+    condition     = alltrue([for team in values(var.teams) : contains(["closed", "secret"], coalesce(team.privacy, "closed"))])
+    error_message = "${var.existing.login}: the privacy of a team must be closed or secret."
+  }
+}

@@ -22,6 +22,7 @@ terraform {
   #
   # cloud {
   #   organization = "my-org"
-  #   workspaces { name = "github" }
+  #   # A workspace is named after the GitHub owner it manages (see config.tf).
+  #   workspaces { tags = ["github"] }
   # }
 }

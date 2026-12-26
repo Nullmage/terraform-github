@@ -1,0 +1,74 @@
+locals {
+  login      = var.existing.login
+  plan       = try(var.existing.plan.name, null)
+  enterprise = local.plan == "enterprise"
+}
+
+# On destroy the provider sets the billing email to email@example.com, hence
+# prevent_destroy. It also stops a plan that would remove the members and teams
+# because the organization file is gone.
+resource "github_organization_settings" "this" {
+  # Descriptive settings: unset keeps whatever GitHub has.
+  billing_email    = var.billing_email != null ? var.billing_email : var.existing.billing_email
+  name             = var.name != null ? var.name : var.existing.name
+  description      = var.description != null ? var.description : var.existing.description
+  company          = var.company != null ? var.company : var.existing.company
+  blog             = var.blog != null ? var.blog : var.existing.blog
+  email            = var.email != null ? var.email : var.existing.email
+  location         = var.location != null ? var.location : var.existing.location
+  twitter_username = var.twitter_username != null ? var.twitter_username : var.existing.twitter_username
+
+  default_repository_permission = var.default_repository_permission
+
+  members_can_create_repositories = anytrue([
+    var.members_can_create_public_repositories,
+    var.members_can_create_private_repositories,
+    var.members_can_create_internal_repositories,
+  ])
+  members_can_create_public_repositories  = var.members_can_create_public_repositories
+  members_can_create_private_repositories = var.members_can_create_private_repositories
+  # Only organizations on GitHub Enterprise have this setting.
+  members_can_create_internal_repositories = local.enterprise ? var.members_can_create_internal_repositories : null
+
+  members_can_create_pages         = var.members_can_create_public_pages || var.members_can_create_private_pages
+  members_can_create_public_pages  = var.members_can_create_public_pages
+  members_can_create_private_pages = var.members_can_create_private_pages
+
+  members_can_fork_private_repositories = var.members_can_fork_private_repositories
+
+  has_organization_projects   = var.has_organization_projects
+  has_repository_projects     = var.has_repository_projects
+  web_commit_signoff_required = var.web_commit_signoff_required
+
+  lifecycle {
+    prevent_destroy = true
+
+    # Deprecated by GitHub in favour of security configurations, see security.tf.
+    ignore_changes = [
+      advanced_security_enabled_for_new_repositories,
+      dependabot_alerts_enabled_for_new_repositories,
+      dependabot_security_updates_enabled_for_new_repositories,
+      dependency_graph_enabled_for_new_repositories,
+      secret_scanning_enabled_for_new_repositories,
+      secret_scanning_push_protection_enabled_for_new_repositories,
+    ]
+
+    precondition {
+      condition     = local.enterprise || !var.members_can_create_internal_repositories
+      error_message = "${local.login}: members_can_create_internal_repositories needs GitHub Enterprise."
+    }
+
+    precondition {
+      condition     = local.enterprise || var.members_can_create_public_repositories || !var.members_can_create_private_repositories
+      error_message = "${local.login}: letting members create private but not public repositories needs GitHub Enterprise Cloud."
+    }
+  }
+}
+
+# A warning, not an error: GitHub has no API to change it.
+check "two_factor_required" {
+  assert {
+    condition     = var.existing.two_factor_requirement_enabled == true
+    error_message = "${local.login} doesn't require two-factor authentication. Turn it on under Settings > Authentication security. Members without it lose access until they enable it."
+  }
+}

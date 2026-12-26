@@ -1,4 +1,8 @@
+# When the organization restricts actions, its policy applies to every repository and
+# GitHub refuses a list of allowed actions per repository (409 Conflict).
 resource "github_actions_repository_permissions" "this" {
+  count = var.organization_restricts_actions ? 0 : 1
+
   repository           = github_repository.this.name
   enabled              = true
   allowed_actions      = var.restrict_actions_to_verified ? "selected" : "all"

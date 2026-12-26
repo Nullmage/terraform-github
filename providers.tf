@@ -2,5 +2,5 @@
 #   PowerShell: $env:GITHUB_TOKEN = gh auth token
 #   bash:       export GITHUB_TOKEN="$(gh auth token)"
 provider "github" {
-  owner = var.owner
+  owner = local.owner
 }

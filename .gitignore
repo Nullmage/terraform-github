@@ -9,6 +9,10 @@ crash.*.log
 # Your own repository list (see README, Usage).
 /repos/
 
+# Your own organization settings, and other owners (see docs/organizations.md).
+/organization.yml
+/owners/
+
 # Variables files, such as terraform.tfvars.
 *.tfvars
 *.tfvars.json
