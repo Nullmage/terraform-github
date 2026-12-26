@@ -3,13 +3,19 @@
 data "github_repository" "existing" {
   for_each = local.repositories
 
-  full_name = "${var.owner}/${each.key}"
+  full_name = "${local.owner}/${each.key}"
 
   lifecycle {
     # Misspelled settings would otherwise be ignored.
     precondition {
       condition     = length(local.unknown_repository_settings[each.key]) == 0
-      error_message = "Unknown settings for ${each.key} in ${var.repositories_path}/: ${join(", ", local.unknown_repository_settings[each.key])}."
+      error_message = "Unknown settings for ${each.key} in ${local.repositories_path}/: ${join(", ", local.unknown_repository_settings[each.key])}."
+    }
+
+    # GitHub refuses these in an organization that restricts actions.
+    precondition {
+      condition     = !local.organization_restricts_actions || (each.value.restrict_actions_to_verified == null && each.value.allowed_actions_patterns == null)
+      error_message = "${each.key}: ${local.owner} restricts actions for all its repositories. Remove restrict_actions_to_verified and allowed_actions_patterns, and set them in ${local.organization_path} instead."
     }
   }
 }
@@ -75,4 +81,6 @@ module "repositories" {
   fork_pr_approval_policy                = each.value.fork_pr_approval_policy
   enable_immutable_releases              = each.value.enable_immutable_releases
   require_actions_lockfile               = each.value.require_actions_lockfile
+
+  organization_restricts_actions = local.organization_restricts_actions
 }

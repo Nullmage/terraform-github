@@ -1,20 +1,36 @@
 # terraform-github
 
 Applies secure, consistent settings to GitHub repositories, whether they are new
-or already exist.
+or already exist, and optionally to the **organization** they belong to.
 
 ## Language
 
+**Owner**:
+The GitHub user or **organization** that repositories belong to. Each owner has its
+own state.
+_Avoid_: Account, namespace
+
+**Organization**:
+An **owner** with **members** and teams. It always exists already, so it is
+**adopted**, never created.
+_Avoid_: Org, company
+
+**Member**:
+A person who belongs to an **organization**, with the role admin or member. An
+admin is also called an organization owner on GitHub.
+_Avoid_: User, collaborator
+
 **Adopt**:
-To bring a repository that already exists on GitHub under management.
+To bring something that already exists on GitHub, such as a repository, an
+**organization** or a team, under management.
 _Avoid_: Import, take over
 
 **Descriptive setting**:
-A setting that describes one repository (its description, homepage or topics)
-and is left alone unless stated.
+A setting that describes one repository (its description, homepage or topics) or
+**organization** (its profile and billing email) and is left alone unless stated.
 _Avoid_: Metadata, identity setting
 
 **Hardened default**:
-A setting applied to every managed repository, including one that is
-**adopted**, unless that repository opts out.
+A setting applied to every managed repository and **organization**, including one
+that is **adopted**, unless its file opts out.
 _Avoid_: Baseline, best practice

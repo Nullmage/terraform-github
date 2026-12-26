@@ -1,0 +1,42 @@
+# Copy to owners/<organization>/organization.yml, or to organization.yml for the
+# owner in terraform.tfvars (see docs/organizations.md). All settings:
+# modules/organization/variables.tf.
+
+# What members can do in every repository without being given access: none, read,
+# write or admin. Lowering it can remove access to private repositories and delete
+# private forks.
+default_repository_permission: none
+
+# --- Descriptive settings (unset keeps what GitHub has; can't be cleared here) --
+# name: My organization
+# description: What we do
+# blog: https://example.com
+# billing_email: billing@example.com
+
+# --- Members (unset manages nobody) --------------------------------------------
+# Removing someone from this list removes them from the organization.
+# members:
+#   alice: admin
+#   bob: member
+
+# --- Teams ---------------------------------------------------------------------
+# Removing a team from this list deletes it on GitHub. If a team lists anyone,
+# everyone else is removed from it.
+# teams:
+#   platform:
+#     maintainers: [alice]
+#     members: [bob]
+#     repositories:
+#       my-repo: push
+
+# --- Opt out of a default ------------------------------------------------------
+# members_can_create_public_repositories: true
+# members_can_create_private_repositories: true
+# Third-party actions your workflows use (replaces the default list):
+# allowed_actions_patterns: ["my-org/my-action@*"]
+
+# --- Paid plans (off by default) -----------------------------------------------
+# protect_default_branches: true   # GitHub Team or Enterprise
+# existing_ruleset_id: 12345678    # adopt a ruleset instead of adding a second one
+# protect_release_tags: true       # GitHub Team or Enterprise
+# enable_private_secret_scanning: true   # uses paid GitHub Advanced Security licences

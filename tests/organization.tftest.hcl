@@ -1,0 +1,269 @@
+# Plan-only tests of modules/organization with a mocked provider: nothing contacts
+# GitHub or runs gh.
+
+mock_provider "github" {
+  mock_data "github_rest_api" {
+    defaults = { body = "[]" }
+  }
+}
+
+variables {
+  default_repository_permission = "none"
+  existing = {
+    id                             = 1
+    login                          = "my-org"
+    billing_email                  = "billing@example.com"
+    description                    = "Existing description"
+    two_factor_requirement_enabled = true
+    plan                           = { name = "free" }
+  }
+  existing_members = { alice = "admin", bob = "admin", carol = "member" }
+}
+
+run "secure_defaults" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  assert {
+    condition     = !github_organization_settings.this.members_can_create_repositories && !github_organization_settings.this.members_can_create_pages && !github_organization_settings.this.members_can_fork_private_repositories
+    error_message = "Members can't create repositories or Pages, or fork private repositories, by default."
+  }
+
+  assert {
+    condition     = github_actions_organization_permissions.this.allowed_actions == "selected" && github_actions_organization_permissions.this.sha_pinning_required && !github_actions_organization_workflow_permissions.this.can_approve_pull_request_reviews
+    error_message = "Actions must be restricted by default."
+  }
+
+  assert {
+    condition     = length(github_organization_ruleset.default_branches) == 0 && length(github_membership.this) == 0 && length(github_team.this) == 0
+    error_message = "Rulesets, members and teams are opt-in."
+  }
+
+  assert {
+    condition     = strcontains(local.security_configuration_args["public"], "secret_scanning=enabled") && strcontains(local.security_configuration_args["private"], "secret_scanning=disabled")
+    error_message = "Secret scanning is only on by default where it is free."
+  }
+}
+
+run "keep_unset_profile_fields" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    company = "New company"
+  }
+
+  assert {
+    condition     = github_organization_settings.this.billing_email == "billing@example.com" && github_organization_settings.this.description == "Existing description" && github_organization_settings.this.company == "New company"
+    error_message = "Unset profile fields must keep the current values."
+  }
+}
+
+run "creation_rights" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    members_can_create_public_repositories = true
+  }
+
+  assert {
+    condition     = github_organization_settings.this.members_can_create_repositories && !github_organization_settings.this.members_can_create_private_repositories
+    error_message = "The overall switch must follow from the rights per type."
+  }
+}
+
+run "reject_missing_repository_permission" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    default_repository_permission = null
+  }
+
+  expect_failures = [var.default_repository_permission]
+}
+
+run "reject_empty_profile_field" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    description = ""
+  }
+
+  expect_failures = [var.description]
+}
+
+run "reject_private_only_creation" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    members_can_create_private_repositories = true
+  }
+
+  expect_failures = [github_organization_settings.this]
+}
+
+run "reject_rulesets_on_free" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    protect_default_branches = true
+    protect_release_tags     = true
+  }
+
+  expect_failures = [github_organization_ruleset.default_branches, github_organization_ruleset.release_tags]
+}
+
+run "reject_members_without_admin" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    members = { alice = "member" }
+  }
+
+  expect_failures = [var.members]
+}
+
+run "reject_empty_members" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    members = {}
+  }
+
+  expect_failures = [var.members]
+}
+
+run "reject_unknown_role" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    members = { alice = "admin", bob = "owner" }
+  }
+
+  expect_failures = [var.members]
+}
+
+run "warn_about_unlisted_members" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    members = { alice = "admin", bob = "admin" }
+  }
+
+  expect_failures = [check.all_members_listed]
+}
+
+run "warn_about_demotion_to_one_owner" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    members = { alice = "admin", bob = "member", carol = "member" }
+  }
+
+  expect_failures = [check.more_than_one_owner]
+}
+
+run "warn_without_two_factor" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    existing = {
+      id                             = 1
+      login                          = "my-org"
+      billing_email                  = "billing@example.com"
+      two_factor_requirement_enabled = false
+    }
+  }
+
+  expect_failures = [check.two_factor_required]
+}
+
+run "teams" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    existing_teams   = { platform = { description = "Existing team", privacy = "secret" } }
+    repository_names = { my-repo = "my-repo" }
+    teams = {
+      platform = {
+        members      = ["alice", "carol"]
+        repositories = { my-repo = "push", unmanaged = "pull" }
+      }
+      empty = {}
+    }
+  }
+
+  assert {
+    condition     = github_team.this["platform"].description == "Existing team" && github_team.this["platform"].privacy == "secret" && github_team.this["empty"].privacy == "closed"
+    error_message = "An existing team keeps its unset settings."
+  }
+
+  assert {
+    condition     = { for member in github_team_members.this["platform"].members : member.username => member.role } == { alice = "maintainer", carol = "member" }
+    error_message = "Organization owners are always maintainers."
+  }
+
+  assert {
+    condition     = toset(keys(github_team_members.this)) == toset(["platform"])
+    error_message = "Without anyone listed, team membership is not managed."
+  }
+
+  assert {
+    condition     = github_team_repository.this["platform/my-repo"].permission == "push" && github_team_repository.this["platform/unmanaged"].repository == "unmanaged"
+    error_message = "Teams can get access to managed and other repositories."
+  }
+}

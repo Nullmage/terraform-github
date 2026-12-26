@@ -9,6 +9,9 @@ is created.
 The defaults follow current [best practices](#best-practices). A repository opts
 out of a setting in its own YAML file.
 
+Optionally, it also manages an organization: settings, members, teams and more. See
+[docs/organizations.md](docs/organizations.md).
+
 ## Prerequisites
 
 - Terraform >= 1.9
@@ -20,6 +23,9 @@ out of a setting in its own YAML file.
     **Contents**, **Actions**, **Code scanning alerts** (`security_events`) and
     **Dependabot alerts**, all read & write
 
+Managing an organization also needs the `admin:org` scope, see
+[docs/organizations.md](docs/organizations.md#set-up).
+
 ```powershell
 $env:GITHUB_TOKEN = gh auth token     # bash: export GITHUB_TOKEN="$(gh auth token)"
 ```
@@ -30,13 +36,15 @@ $env:GITHUB_TOKEN = gh auth token     # bash: export GITHUB_TOKEN="$(gh auth tok
 |---|---|
 | `*.tf` | Root module: loads the configuration, adopts what already exists and calls the modules |
 | [`modules/repository`](modules/repository) | Everything that is managed for one repository |
+| [`modules/organization`](modules/organization) | Everything that is managed for an organization (optional) |
 | `repos/` | Your configuration, one YAML file per repository (not in this git repository) |
 
 ## Usage
 
 Each managed repository is described by one file, `repos/<repository>.yml`. The
 file name is the repository name. All repositories share one state and belong to
-one owner, set in `terraform.tfvars`.
+one owner, set in `terraform.tfvars`. To manage more owners, use
+[one workspace per owner](docs/organizations.md#one-workspace-per-owner).
 
 ```powershell
 # Once

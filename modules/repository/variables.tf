@@ -291,6 +291,13 @@ variable "allowed_actions_patterns" {
   nullable    = false
 }
 
+variable "organization_restricts_actions" {
+  description = "The organization restricts which actions may run. Its policy then applies, and restrict_actions_to_verified and allowed_actions_patterns are ignored."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "fork_pr_approval_policy" {
   description = "Whose fork pull requests need approval before workflows run (public repositories only, applied with the gh CLI)."
   type        = string
