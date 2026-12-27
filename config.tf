@@ -4,8 +4,15 @@ locals {
     for name, settings in var.repositories : name => merge(var.repository_overrides, settings)
   }
 
+  non_public_repositories = [for name, settings in local.stated_repository_settings : name if try(settings.visibility, null) != "public"]
+
   merged_repository_settings = {
-    for name, settings in local.stated_repository_settings : name => merge(var.repository_defaults, settings)
+    for name, settings in local.stated_repository_settings : name => merge(
+      var.repository_defaults,
+      { for key, value in var.private_repository_defaults : key => value if contains(local.non_public_repositories, name) },
+      { for key, value in var.free_private_repository_defaults : key => value if contains(local.non_public_repositories, name) && var.subscription == "free" },
+      settings,
+    )
   }
 
   # Every setting a repository may have. A new setting must also be passed to the
@@ -27,6 +34,7 @@ locals {
         has_projects                           = bool
         has_wiki                               = bool
         has_discussions                        = bool
+        protect_default_branch                 = bool
         required_status_checks                 = list(string)
         required_status_checks_integration_id  = number
         enable_secret_scanning                 = bool
@@ -56,6 +64,14 @@ locals {
         require_actions_lockfile               = bool
       })
     )
+  }
+
+  # What GitHub Free doesn't offer for private repositories. Rejected in main.tf.
+  unavailable_repository_settings = {
+    for name, settings in local.repositories : name => [
+      for key, value in var.free_private_repository_defaults : key
+      if var.subscription == "free" && contains(local.non_public_repositories, name) && try(settings[key] != value, false)
+    ]
   }
 
   # convert() drops these without an error. Rejected in main.tf.

@@ -64,6 +64,9 @@ The plan fails if you forget `-var-file`, or if the workspace and the file belon
 different owners. Applying one owner's file to another owner's state would archive
 repositories.
 
+Each file must also state the owner's GitHub plan in `subscription`, because the defaults
+[depend on it](#github-plans).
+
 [defaults.auto.tfvars](defaults.auto.tfvars) shows what a repository gets if you set
 nothing but its `visibility`. Your file only needs what differs.
 [modules/repository/variables.tf](modules/repository/variables.tf) describes the
@@ -84,6 +87,28 @@ The repositories and those rulesets are imported again and the remaining
 settings are re-applied. Delete the *Protect release tags* rulesets first, or
 they are duplicated.
 
+### GitHub plans
+
+`subscription` is `free`, `pro` (personal accounts only), `team` or `enterprise`. Public
+repositories get the same defaults on every plan. Otherwise, the defaults leave out what
+GitHub doesn't offer:
+
+| | Free | Pro | Team, Enterprise |
+|---|---|---|---|
+| Private repositories: rulesets, auto-merge | ✘ | ✔ | ✔ |
+| Private repositories: secret scanning, CodeQL | ✘ | ✘ | opt-in, paid add-ons |
+| Private repositories: private vulnerability reporting | ✘ | ✘ | ✘ |
+| [Organization](docs/organizations.md) rulesets, for every repository | ✘ | - | ✔ |
+
+- On GitHub Free, **nothing protects the default branch of a private repository**: anyone
+  with write access can push to it, force-push it or delete it.
+- If you pay for GitHub Secret Protection or Code Security, turn on
+  `enable_secret_scanning`, or `enable_codeql_default_setup` and
+  `require_code_scanning_results`, for the private repositories that use it.
+- Internal repositories get the same defaults as private ones.
+- Change `subscription` when the plan changes. Terraform warns if it is wrong for an
+  organization that it manages, but it can't check a personal account.
+
 ### Share settings between repositories
 
 `repository_overrides` holds settings that every repository of the owner inherits:
@@ -101,16 +126,19 @@ repositories = {
 }
 ```
 
-- A repository's own setting wins, then `repository_overrides`, then
-  `repository_defaults` in [defaults.auto.tfvars](defaults.auto.tfvars).
+- A repository's own setting wins, then `repository_overrides`, then the defaults in
+  [defaults.auto.tfvars](defaults.auto.tfvars): the exceptions for private repositories
+  and GitHub Free, then `repository_defaults`.
+- `repository_overrides` also applies to private repositories. Set what only works for
+  public ones in the repository itself.
 - Values are replaced as a whole. A repository that sets `allowed_actions_patterns`
   must list every pattern it needs.
 - To inherit a setting, leave it out. `null` is only a value for `license_template` (no
   licence) and `required_status_checks_integration_id` (any app). For most other
   settings, it fails the plan.
 - `visibility` and `existing_ruleset_id` must be set for each repository.
-- Don't set `repository_defaults` in an owner's file. It would replace the whole list in
-  `defaults.auto.tfvars`, and the plan fails because settings are missing.
+- Don't set `repository_defaults`, or any other variable in `defaults.auto.tfvars`, in an
+  owner's file. It would replace the whole list.
 
 Changing `defaults.auto.tfvars` changes the defaults for every owner.
 
@@ -136,8 +164,7 @@ destroy or replace. Read the in-place updates too:
 - `description`, `homepage_url` and `topics` keep their current values unless
   you set them. Set `""` or `[]` to clear them.
 
-**Private repositories** need a paid GitHub plan for some of these settings. On
-GitHub Free, rulesets are refused, so the apply fails partway through.
+**Private repositories** get fewer settings, see [GitHub plans](#github-plans).
 
 If the repo already has a branch ruleset, set `existing_ruleset_id`
 (`gh api repos/OWNER/REPO/rulesets`) so that ruleset is adopted. Otherwise a
@@ -163,8 +190,8 @@ token can't see the repository (a private repo the token has no access to looks
 missing).
 
 Without a template, the repository is initialised with an MIT licence
-(`license_template`). It then has no workflows for CodeQL to analyse, so no PR can
-be merged until you set `enable_codeql_default_setup = false` and
+(`license_template`). A public repository then has no workflows for CodeQL to analyse, so
+no PR can be merged until you set `enable_codeql_default_setup = false` and
 `require_code_scanning_results = false`. Remove both once the repository contains
 code in `codeql_languages`.
 
@@ -217,10 +244,26 @@ Earlier versions read `repos/<repository>.yml` and `organization.yml`, and used 
    If the owner is an organization that restricts actions, set
    `allowed_actions_patterns` in `organization` instead.
 
-4. Run `terraform plan` with the new file. It must show no changes that the old
-   configuration didn't show.
+4. Set `subscription`, and read [what it changes](#upgrade-to-subscription).
+5. Run `terraform plan` with the new file. Apart from that, it must show no changes that
+   the old configuration didn't show.
+
+### Upgrade to `subscription`
+
+Earlier versions had the same defaults for every plan. Add `subscription` to each owner's
+file, and check the next plan for:
+
+- **Private repositories:** secret scanning, CodeQL and requiring its results are now off by
+  default. If you use them, turn them on in `repository_overrides` or the repository.
+- **Organizations on Team or Enterprise:** new rulesets cover every repository, see
+  [Rulesets](docs/organizations.md#rulesets).
+- **Organizations:** deploy keys are turned off, see
+  [Deploy keys](docs/organizations.md#deploy-keys).
 
 ## What is managed
+
+These are the defaults for public repositories. Private ones get fewer, see
+[GitHub plans](#github-plans).
 
 | Area | Setting | Resource |
 |---|---|---|
@@ -250,7 +293,7 @@ managed either.
    releases** and **fork pull request approval**. These are applied by `terraform_data` resources running `gh api`.
    They re-run when their inputs change, but drift made in the UI is **not
    detected**. To re-apply, run for example
-   `terraform apply -var-file="owners/my-user.tfvars" -replace='module.repositories["my-repo"].terraform_data.codeql_default_setup'`
+   `terraform apply -var-file="owners/my-user.tfvars" -replace='module.repositories["my-repo"].terraform_data.codeql_default_setup[0]'`
    (for quoting in Windows PowerShell 5.1, see
    [above](#stop-managing-or-rename-a-repository)).
 2. **Actions lockfile policy.** `require_actions_lockfile = true` creates it,
@@ -260,6 +303,9 @@ managed either.
 3. **Ruleset "require an additional approval for unattributed Copilot pull
    requests"**. GitHub enables it by default and the provider can't set it. It
    has no effect while `required_approving_review_count` is 0.
+4. **Private repositories: turning off secret scanning, CodeQL or private vulnerability
+   reporting.** Terraform then stops managing the feature, because GitHub may refuse the
+   request where it isn't available. If it was on, turn it off on GitHub.
 
 `archive_on_destroy = true` (default) means `terraform destroy` **archives**
 every managed repository and never deletes it.
@@ -297,13 +343,14 @@ why the most important ones are what they are.
 | `require_code_owner_review` | With 2+ maintainers: owners of sensitive paths (workflows, infra) must approve. Needs a `CODEOWNERS` file. |
 | `web_commit_signoff_required` | Projects that use the DCO. |
 | `secret_scanning_non_provider_patterns` | Where GitHub offers it: also catches generic secrets such as private keys and connection strings. On public repositories of a personal account, GitHub accepts the setting but leaves it off. |
-| `require_actions_lockfile` | Once the repository has an Actions lockfile, see below. |
+| `require_actions_lockfile` | Recommended for every repository with workflows, once it has an Actions lockfile, see below. |
 
 ### Actions lockfile
 
 GitHub [recommends](https://docs.github.com/en/actions/reference/security/secure-use)
 a workflow lockfile over SHA pinning alone, because it also locks the actions
-that your actions use. The policy blocks every workflow that isn't in the
+that your actions use. It works on every plan, so use it in every repository with
+workflows. It is off by default because the policy blocks every workflow that isn't in the
 lockfile, so commit the lockfile first:
 
 1. In a checkout of the target repository, on a new branch:
@@ -319,6 +366,9 @@ lockfile, so commit the lockfile first:
 
 Run `gh actions-lock` again after adding a workflow or changing a `uses:`.
 Dependabot updates the lockfile in its own PRs. SHA pinning stays required.
+
+Neither policy covers reusable workflows (`jobs.<job_id>.uses`). Pin those to a
+full-length commit SHA yourself.
 
 ### In the repository itself
 

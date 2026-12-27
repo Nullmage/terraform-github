@@ -22,6 +22,11 @@ resource "github_repository_dependabot_security_updates" "this" {
 ###############################################################################
 
 locals {
+  # Secret scanning, CodeQL and private vulnerability reporting are always available for
+  # public repositories. Elsewhere GitHub may refuse even to turn them off, so there they
+  # are only managed while they are on.
+  public = var.visibility == "public"
+
   repo_api = "repos/${github_repository.this.full_name}"
 
   codeql_args = var.enable_codeql_default_setup ? join(" ", concat(
@@ -31,6 +36,8 @@ locals {
 }
 
 resource "terraform_data" "private_vulnerability_reporting" {
+  count = local.public || var.enable_private_vulnerability_reporting ? 1 : 0
+
   triggers_replace = [
     github_repository.this.repo_id,
     var.enable_private_vulnerability_reporting,
@@ -53,6 +60,8 @@ resource "terraform_data" "immutable_releases" {
 }
 
 resource "terraform_data" "codeql_default_setup" {
+  count = local.public || var.enable_codeql_default_setup ? 1 : 0
+
   triggers_replace = [
     github_repository.this.repo_id,
     local.codeql_args,
@@ -70,7 +79,7 @@ resource "terraform_data" "codeql_default_setup" {
 # the rule.
 check "code_scanning_results_available" {
   assert {
-    condition     = var.enable_codeql_default_setup || !var.require_code_scanning_results
+    condition     = var.enable_codeql_default_setup || !var.require_code_scanning_results || !var.protect_default_branch
     error_message = "${var.name}: require_code_scanning_results is on but CodeQL default setup is off. Unless the repository runs CodeQL from its own workflow, no pull request can be merged. Set require_code_scanning_results to false."
   }
 }

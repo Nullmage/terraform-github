@@ -1,4 +1,6 @@
 resource "github_repository_ruleset" "protect_main" {
+  count = var.protect_default_branch ? 1 : 0
+
   name        = "Protect main"
   repository  = github_repository.this.name
   target      = "branch"
