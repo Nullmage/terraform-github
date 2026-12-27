@@ -37,6 +37,7 @@ locals {
       web_commit_signoff_required              = bool
       restrict_actions_to_verified             = bool
       allowed_actions_patterns                 = list(string)
+      allow_actions_to_create_and_approve_prs  = bool
       fork_pr_approval_policy                  = string
       enable_private_secret_scanning           = bool
       protect_default_branches                 = bool
@@ -264,6 +265,7 @@ module "organization" {
   web_commit_signoff_required              = local.organization_settings.web_commit_signoff_required
   restrict_actions_to_verified             = local.organization_settings.restrict_actions_to_verified
   allowed_actions_patterns                 = local.organization_settings.allowed_actions_patterns
+  allow_actions_to_create_and_approve_prs  = local.organization_settings.allow_actions_to_create_and_approve_prs
   fork_pr_approval_policy                  = local.organization_settings.fork_pr_approval_policy
   enable_private_secret_scanning           = local.organization_settings.enable_private_secret_scanning
   protect_default_branches                 = local.organization_settings.protect_default_branches

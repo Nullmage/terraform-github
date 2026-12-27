@@ -513,6 +513,48 @@ run "reject_repository_actions_in_restricted_organization" {
   expect_failures = [data.github_repository.existing["own-list"], data.github_rest_api.organization[0]]
 }
 
+run "reject_repository_prs_by_actions_without_organization" {
+  command = plan
+
+  variables {
+    repositories = {
+      inherits = { visibility = "public" }
+      releases = { visibility = "public", allow_actions_to_create_and_approve_prs = true }
+    }
+    organization = { default_repository_permission = "none" }
+  }
+
+  override_data {
+    target = data.github_rest_api.organization[0]
+    values = { code = 404, body = "{\"message\": \"Not Found\"}" }
+  }
+
+  expect_failures = [data.github_repository.existing["releases"], data.github_rest_api.organization[0]]
+}
+
+run "repository_prs_by_actions_with_organization" {
+  command = plan
+
+  variables {
+    subscription = "team"
+    repositories = {
+      inherits = { visibility = "public" }
+      releases = { visibility = "public", allow_actions_to_create_and_approve_prs = true }
+    }
+    organization = { default_repository_permission = "none", allow_actions_to_create_and_approve_prs = true }
+  }
+
+  override_data {
+    target = data.github_rest_api.organization[0]
+    values = { code = 200, body = "{\"id\": 1, \"login\": \"my-org\", \"billing_email\": \"billing@example.com\", \"two_factor_requirement_enabled\": true, \"plan\": {\"name\": \"team\"}}" }
+  }
+
+  assert {
+    condition     = output.organization.allows_actions_to_create_and_approve_prs && local.repositories["releases"].allow_actions_to_create_and_approve_prs && !local.repositories["inherits"].allow_actions_to_create_and_approve_prs
+    error_message = "Once the organization allows it, each repository must still opt in."
+  }
+}
+
 run "reject_missing_subscription" {
   command = plan
 

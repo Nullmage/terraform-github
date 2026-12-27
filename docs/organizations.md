@@ -85,7 +85,7 @@ and the workflow permissions. Read the in-place updates:
 | Deploy keys | ✘ | `terraform_data` + `gh api` |
 | Projects | organization ✔, repositories ✔ | `github_organization_settings` |
 | Actions | only GitHub-owned, verified and explicitly allowed actions, full-length SHA pinning required | `github_actions_organization_permissions` |
-| Workflow token | read-only, Actions can't approve PRs | `github_actions_organization_workflow_permissions` |
+| Workflow token | read-only, Actions can't create or approve PRs | `github_actions_organization_workflow_permissions` |
 | Fork pull requests | workflows need approval for all external contributors | `terraform_data` + `gh api` |
 | New public repositories | Dependabot alerts and security updates, secret scanning, push protection, private vulnerability reporting | `terraform_data` + `gh api` |
 | New private and internal repositories | Dependabot alerts and security updates; secret scanning is opt-in, because it turns on GitHub Advanced Security, which uses paid licences | `terraform_data` + `gh api` |
@@ -168,6 +168,11 @@ terraform state rm 'module.repositories["my-repo"].github_actions_repository_per
 
 To keep a policy per repository, set `restrict_actions_to_verified = false` in
 `organization`.
+
+Workflows can only create and approve pull requests if both the organization and the
+repository allow it. Set `allow_actions_to_create_and_approve_prs = true` in `organization`, and
+in each repository that needs it. The plan fails if only the repository sets it. Repositories
+that aren't managed here can then turn it on themselves.
 
 ## Change on GitHub
 

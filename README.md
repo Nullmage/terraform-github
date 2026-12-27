@@ -339,7 +339,7 @@ These are the defaults for public repositories. Private ones get fewer, see
 | Private vulnerability reporting | enabled | `terraform_data` + `gh api` |
 | CodeQL | default setup (`actions`, which means workflows, unless you add languages; default suite) | `terraform_data` + `gh api` |
 | Actions | only GitHub-owned, verified and explicitly allowed actions, **full-length SHA pinning required** | `github_actions_repository_permissions` |
-| Workflow token | `GITHUB_TOKEN` read-only, Actions can't approve PRs | `github_workflow_repository_permissions` |
+| Workflow token | `GITHUB_TOKEN` read-only, Actions can't create or approve PRs | `github_workflow_repository_permissions` |
 | Fork pull requests | workflows need approval for all external contributors (public repositories) | `terraform_data` + `gh api` |
 | Environments (opt-in) | only the default branch can deploy, no admin bypass; opt-in: reviewers, wait timer, other branches and tags, variables | `github_repository_environment`, `github_repository_environment_deployment_policy`, `github_actions_environment_variable` |
 
@@ -413,6 +413,7 @@ setting. This is why the most important ones are what they are.
 | `require_last_push_approval` | With 2+ maintainers: someone other than the last pusher must approve. |
 | `require_code_owner_review` | With 2+ maintainers: owners of sensitive paths (workflows, infra) must approve. Needs a `CODEOWNERS` file. |
 | `web_commit_signoff_required` | Projects that use the DCO. |
+| `allow_actions_to_create_and_approve_prs` | Workflows create PRs with `GITHUB_TOKEN`, for example with release-please. GitHub has one setting for both, so workflows can then also approve PRs, which counts towards `required_approving_review_count`. The workflow itself must ask for `pull-requests: write`. An [organization](docs/organizations.md#actions-policy-and-repositories) must allow it too. |
 | `secret_scanning_non_provider_patterns` | Where GitHub offers it: also catches generic secrets such as private keys and connection strings. On public repositories of a personal account, GitHub accepts the setting but leaves it off. |
 | `require_actions_lockfile` | Recommended for every repository with workflows, once it has an Actions lockfile, see below. |
 

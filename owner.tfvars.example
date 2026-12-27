@@ -68,6 +68,8 @@ repositories = {
     # require_code_scanning_results = true # GitHub Code Security
 
     # --- Opt out of a default ---
+    # Workflows create pull requests, for example with release-please:
+    # allow_actions_to_create_and_approve_prs = true
     # No workflows in the repository yet:
     # enable_codeql_default_setup   = false
     # require_code_scanning_results = false
@@ -121,6 +123,8 @@ repositories = {
 #   # deploy_keys_enabled = true
 #   # Third-party actions your workflows use:
 #   # allowed_actions_patterns = ["my-org/my-action@*"]
+#   # Let repositories turn this on for their workflows:
+#   # allow_actions_to_create_and_approve_prs = true
 #
 #   # --- GitHub Team and Enterprise: rulesets for every repository (on by default) ---
 #   # existing_ruleset_id      = 12345678 # adopt a ruleset instead of adding a second one

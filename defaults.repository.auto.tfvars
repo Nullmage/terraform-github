@@ -74,10 +74,11 @@ repository_defaults = {
   code_scanning_security_alerts_threshold = "high_or_higher" # or none, critical, medium_or_higher, all
 
   # --- GitHub Actions: always SHA pinning and a read-only workflow token ---------
-  restrict_actions_to_verified = true # only actions by GitHub, verified creators and the list below
-  allowed_actions_patterns     = []
-  fork_pr_approval_policy      = "all_external_contributors" # fork PRs need approval to run workflows
-  require_actions_lockfile     = false                       # true once the repository has a lockfile
+  restrict_actions_to_verified            = true # only actions by GitHub, verified creators and the list below
+  allowed_actions_patterns                = []
+  fork_pr_approval_policy                 = "all_external_contributors" # fork PRs need approval to run workflows
+  allow_actions_to_create_and_approve_prs = false                       # true for tools such as release-please
+  require_actions_lockfile                = false                       # true once the repository has a lockfile
 
   # --- Deployment environments: their defaults are in defaults.environment.auto.tfvars ---
   environments = {}

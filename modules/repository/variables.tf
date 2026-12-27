@@ -358,6 +358,12 @@ variable "allowed_actions_patterns" {
   nullable    = false
 }
 
+variable "allow_actions_to_create_and_approve_prs" {
+  description = "Workflows can create and approve pull requests with GITHUB_TOKEN, if they also ask for the pull-requests: write permission. Their approvals count towards required_approving_review_count. In an organization, the organization must allow it too."
+  type        = bool
+  nullable    = false
+}
+
 variable "organization_restricts_actions" {
   description = "The organization restricts which actions may run. Its policy then applies, and restrict_actions_to_verified and allowed_actions_patterns are ignored."
   type        = bool

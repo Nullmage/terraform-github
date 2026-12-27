@@ -18,11 +18,12 @@ resource "github_actions_repository_permissions" "this" {
   }
 }
 
-# Least-privilege GITHUB_TOKEN; Actions may not approve pull requests.
+# Least-privilege GITHUB_TOKEN. Despite its name, can_approve_pull_request_reviews also
+# decides whether Actions may create pull requests.
 resource "github_workflow_repository_permissions" "this" {
   repository                       = github_repository.this.name
   default_workflow_permissions     = "read"
-  can_approve_pull_request_reviews = false
+  can_approve_pull_request_reviews = var.allow_actions_to_create_and_approve_prs
 }
 
 # The settings below are not supported by the provider; see the note in
