@@ -54,8 +54,8 @@ resource "github_repository_ruleset" "protect_main" {
       content {
         required_code_scanning_tool {
           tool                      = "CodeQL"
-          alerts_threshold          = "errors"
-          security_alerts_threshold = "high_or_higher"
+          alerts_threshold          = var.code_scanning_alerts_threshold
+          security_alerts_threshold = var.code_scanning_security_alerts_threshold
         }
       }
     }

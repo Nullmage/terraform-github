@@ -18,45 +18,48 @@ variables {
     visibility   = "private"
   }
 
-  license_template                       = var.repository_defaults.license_template
-  is_template                            = var.repository_defaults.is_template
-  has_issues                             = var.repository_defaults.has_issues
-  has_projects                           = var.repository_defaults.has_projects
-  has_wiki                               = var.repository_defaults.has_wiki
-  has_discussions                        = var.repository_defaults.has_discussions
-  protect_default_branch                 = var.repository_defaults.protect_default_branch
-  required_status_checks                 = var.repository_defaults.required_status_checks
-  required_status_checks_integration_id  = var.repository_defaults.required_status_checks_integration_id
-  enable_secret_scanning                 = var.repository_defaults.enable_secret_scanning
-  enable_private_vulnerability_reporting = var.repository_defaults.enable_private_vulnerability_reporting
-  enable_codeql_default_setup            = var.repository_defaults.enable_codeql_default_setup
-  codeql_languages                       = var.repository_defaults.codeql_languages
-  allow_squash_merge                     = var.repository_defaults.allow_squash_merge
-  allow_merge_commit                     = var.repository_defaults.allow_merge_commit
-  allow_rebase_merge                     = var.repository_defaults.allow_rebase_merge
-  squash_merge_commit_title              = var.repository_defaults.squash_merge_commit_title
-  squash_merge_commit_message            = var.repository_defaults.squash_merge_commit_message
-  delete_branch_on_merge                 = var.repository_defaults.delete_branch_on_merge
-  allow_auto_merge                       = var.repository_defaults.allow_auto_merge
-  allow_update_branch                    = var.repository_defaults.allow_update_branch
-  web_commit_signoff_required            = var.repository_defaults.web_commit_signoff_required
-  archive_on_destroy                     = var.repository_defaults.archive_on_destroy
-  required_approving_review_count        = var.repository_defaults.required_approving_review_count
-  dismiss_stale_reviews_on_push          = var.repository_defaults.dismiss_stale_reviews_on_push
-  require_last_push_approval             = var.repository_defaults.require_last_push_approval
-  required_review_thread_resolution      = var.repository_defaults.required_review_thread_resolution
-  require_code_owner_review              = var.repository_defaults.require_code_owner_review
-  strict_required_status_checks          = var.repository_defaults.strict_required_status_checks
-  require_signed_commits                 = var.repository_defaults.require_signed_commits
-  require_linear_history                 = var.repository_defaults.require_linear_history
-  require_code_scanning_results          = var.repository_defaults.require_code_scanning_results
-  protect_release_tags                   = var.repository_defaults.protect_release_tags
-  release_tag_patterns                   = var.repository_defaults.release_tag_patterns
-  restrict_actions_to_verified           = var.repository_defaults.restrict_actions_to_verified
-  allowed_actions_patterns               = var.repository_defaults.allowed_actions_patterns
-  fork_pr_approval_policy                = var.repository_defaults.fork_pr_approval_policy
-  enable_immutable_releases              = var.repository_defaults.enable_immutable_releases
-  require_actions_lockfile               = var.repository_defaults.require_actions_lockfile
+  license_template                        = var.repository_defaults.license_template
+  is_template                             = var.repository_defaults.is_template
+  has_issues                              = var.repository_defaults.has_issues
+  has_projects                            = var.repository_defaults.has_projects
+  has_wiki                                = var.repository_defaults.has_wiki
+  has_discussions                         = var.repository_defaults.has_discussions
+  protect_default_branch                  = var.repository_defaults.protect_default_branch
+  required_status_checks                  = var.repository_defaults.required_status_checks
+  required_status_checks_integration_id   = var.repository_defaults.required_status_checks_integration_id
+  enable_secret_scanning                  = var.repository_defaults.enable_secret_scanning
+  enable_private_vulnerability_reporting  = var.repository_defaults.enable_private_vulnerability_reporting
+  enable_codeql_default_setup             = var.repository_defaults.enable_codeql_default_setup
+  codeql_languages                        = var.repository_defaults.codeql_languages
+  codeql_query_suite                      = var.repository_defaults.codeql_query_suite
+  allow_squash_merge                      = var.repository_defaults.allow_squash_merge
+  allow_merge_commit                      = var.repository_defaults.allow_merge_commit
+  allow_rebase_merge                      = var.repository_defaults.allow_rebase_merge
+  squash_merge_commit_title               = var.repository_defaults.squash_merge_commit_title
+  squash_merge_commit_message             = var.repository_defaults.squash_merge_commit_message
+  delete_branch_on_merge                  = var.repository_defaults.delete_branch_on_merge
+  allow_auto_merge                        = var.repository_defaults.allow_auto_merge
+  allow_update_branch                     = var.repository_defaults.allow_update_branch
+  web_commit_signoff_required             = var.repository_defaults.web_commit_signoff_required
+  archive_on_destroy                      = var.repository_defaults.archive_on_destroy
+  required_approving_review_count         = var.repository_defaults.required_approving_review_count
+  dismiss_stale_reviews_on_push           = var.repository_defaults.dismiss_stale_reviews_on_push
+  require_last_push_approval              = var.repository_defaults.require_last_push_approval
+  required_review_thread_resolution       = var.repository_defaults.required_review_thread_resolution
+  require_code_owner_review               = var.repository_defaults.require_code_owner_review
+  strict_required_status_checks           = var.repository_defaults.strict_required_status_checks
+  require_signed_commits                  = var.repository_defaults.require_signed_commits
+  require_linear_history                  = var.repository_defaults.require_linear_history
+  require_code_scanning_results           = var.repository_defaults.require_code_scanning_results
+  code_scanning_alerts_threshold          = var.repository_defaults.code_scanning_alerts_threshold
+  code_scanning_security_alerts_threshold = var.repository_defaults.code_scanning_security_alerts_threshold
+  protect_release_tags                    = var.repository_defaults.protect_release_tags
+  release_tag_patterns                    = var.repository_defaults.release_tag_patterns
+  restrict_actions_to_verified            = var.repository_defaults.restrict_actions_to_verified
+  allowed_actions_patterns                = var.repository_defaults.allowed_actions_patterns
+  fork_pr_approval_policy                 = var.repository_defaults.fork_pr_approval_policy
+  enable_immutable_releases               = var.repository_defaults.enable_immutable_releases
+  require_actions_lockfile                = var.repository_defaults.require_actions_lockfile
 }
 
 run "create_missing_repository" {
@@ -147,6 +150,11 @@ run "generic_defaults" {
   }
 
   assert {
+    condition     = one(one(one(github_repository_ruleset.protect_main[0].rules).required_code_scanning).required_code_scanning_tool).alerts_threshold == "errors" && one(one(one(github_repository_ruleset.protect_main[0].rules).required_code_scanning).required_code_scanning_tool).security_alerts_threshold == "high_or_higher"
+    error_message = "By default, errors and high or critical security alerts must block a merge."
+  }
+
+  assert {
     condition     = length(one(github_repository_ruleset.protect_main[0].rules).required_status_checks) == 0
     error_message = "No status check may be required by default."
   }
@@ -155,6 +163,46 @@ run "generic_defaults" {
     condition     = one(github_actions_repository_permissions.this).allowed_actions == "selected" && length(one(one(github_actions_repository_permissions.this).allowed_actions_config).patterns_allowed) == 0
     error_message = "Actions must be restricted, without exceptions, by default."
   }
+}
+
+run "codeql_strictness" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    codeql_query_suite                      = "extended"
+    code_scanning_alerts_threshold          = "all"
+    code_scanning_security_alerts_threshold = "medium_or_higher"
+  }
+
+  assert {
+    condition     = endswith(terraform_data.codeql_default_setup[0].triggers_replace[1], "query_suite=extended -f languages[]=actions")
+    error_message = "The query suite must reach CodeQL default setup."
+  }
+
+  assert {
+    condition     = one(one(one(github_repository_ruleset.protect_main[0].rules).required_code_scanning).required_code_scanning_tool).alerts_threshold == "all" && one(one(one(github_repository_ruleset.protect_main[0].rules).required_code_scanning).required_code_scanning_tool).security_alerts_threshold == "medium_or_higher"
+    error_message = "The thresholds must reach the ruleset."
+  }
+}
+
+run "reject_unknown_codeql_strictness" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    codeql_query_suite                      = "security-extended"
+    code_scanning_alerts_threshold          = "high_or_higher"
+    code_scanning_security_alerts_threshold = "errors"
+  }
+
+  expect_failures = [var.codeql_query_suite, var.code_scanning_alerts_threshold, var.code_scanning_security_alerts_threshold]
 }
 
 run "required_status_checks" {

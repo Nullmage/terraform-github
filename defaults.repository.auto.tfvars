@@ -64,11 +64,14 @@ repository_defaults = {
   # --- Security ------------------------------------------------------------------
   # secret_scanning_non_provider_patterns: unset leaves it unmanaged, because GitHub
   # doesn't offer it everywhere.
-  enable_secret_scanning                 = true # with push protection
-  enable_private_vulnerability_reporting = true
-  enable_codeql_default_setup            = true
-  codeql_languages                       = ["actions"] # the workflows; add the languages of the code
-  require_code_scanning_results          = true        # no merging with serious CodeQL alerts
+  enable_secret_scanning                  = true # with push protection
+  enable_private_vulnerability_reporting  = true
+  enable_codeql_default_setup             = true
+  codeql_languages                        = ["actions"]      # the workflows; add the languages of the code
+  codeql_query_suite                      = "default"        # or extended: finds more, with more false positives
+  require_code_scanning_results           = true             # no merging with serious CodeQL alerts
+  code_scanning_alerts_threshold          = "errors"         # or none, errors_and_warnings, all
+  code_scanning_security_alerts_threshold = "high_or_higher" # or none, critical, medium_or_higher, all
 
   # --- GitHub Actions: always SHA pinning and a read-only workflow token ---------
   restrict_actions_to_verified = true # only actions by GitHub, verified creators and the list below

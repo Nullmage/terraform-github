@@ -30,7 +30,7 @@ locals {
   repo_api = "repos/${github_repository.this.full_name}"
 
   codeql_args = var.enable_codeql_default_setup ? join(" ", concat(
-    ["-f state=configured", "-f query_suite=default"],
+    ["-f state=configured", "-f query_suite=${var.codeql_query_suite}"],
     [for l in var.codeql_languages : "-f languages[]=${l}"],
   )) : "-f state=not-configured"
 }

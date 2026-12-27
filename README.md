@@ -395,7 +395,7 @@ setting. This is why the most important ones are what they are.
 | `required_status_checks_integration_id` | Only GitHub Actions can report the required checks. Set `null` if another CI system reports them. |
 | `require_signed_commits` | Commits on `main` are verifiably authored (squash merges made in the UI are signed by GitHub). |
 | `require_linear_history` | Makes "no merge commits" an explicit rule instead of a side effect of squash-only. Turn it off to use `allow_merge_commit`. |
-| `require_code_scanning_results` | Blocks merges when CodeQL finds errors or high/critical security alerts. |
+| `require_code_scanning_results` | Blocks merges when CodeQL finds errors or high/critical security alerts. Change what blocks with `code_scanning_alerts_threshold` and `code_scanning_security_alerts_threshold`. |
 | `protect_release_tags` | Release tags (`v*`) can't be deleted or moved. |
 | `enable_immutable_releases` | A published release's tag and assets can't be changed. Attach assets to a draft, then publish. |
 | `restrict_actions_to_verified` (+ `allowed_actions_patterns`) | Only GitHub-owned, verified-creator and explicitly allowed actions run. This adds to SHA pinning. |
@@ -408,6 +408,7 @@ setting. This is why the most important ones are what they are.
 |---|---|
 | `required_status_checks` | As soon as the repository has CI: the listed jobs must pass before merging. |
 | `codeql_languages` | The repository contains code in a language that CodeQL supports. |
+| `codeql_query_suite = "extended"` | You want CodeQL to find more, and accept more false positives. |
 | `required_approving_review_count = 1` | Four-eyes principle, with 2+ maintainers. A solo maintainer can't approve their own PRs. |
 | `require_last_push_approval` | With 2+ maintainers: someone other than the last pusher must approve. |
 | `require_code_owner_review` | With 2+ maintainers: owners of sensitive paths (workflows, infra) must approve. Needs a `CODEOWNERS` file. |
