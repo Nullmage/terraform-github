@@ -45,3 +45,5 @@ A setting applied to every managed repository and **organization**, including on
 that is **adopted**, unless its settings opt out. Some don't apply to private
 repositories or on GitHub Free, which don't have the feature.
 _Avoid_: Baseline, best practice
+
+<!-- Test of automatic merging. This PR will be closed. -->
