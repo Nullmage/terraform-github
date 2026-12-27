@@ -464,8 +464,40 @@ full-length commit SHA yourself.
 - Authenticate with a **GitHub App or fine-grained PAT** scoped to the target
   repos rather than a classic PAT.
 - **CI** runs the pre-commit hooks, including the tests, on every PR
-  ([ci.yml](.github/workflows/ci.yml)). It needs no secrets. Running `terraform plan` or
+  ([ci.yml](.github/workflows/ci.yml)). That workflow needs no secrets. Running `terraform plan` or
   `apply` in CI would also need remote state and a checkout of your private `owners/`
   repository.
+- **Claude reviews every PR**, see [below](#pull-request-reviews).
 - **Keep the provider current**: Dependabot proposes provider bumps in
   `.terraform.lock.hcl`. Newer versions may add native support for the [Known gaps](#known-gaps).
+
+### Pull request reviews
+
+[pull-request.yml](.github/workflows/pull-request.yml) labels each PR with its risk, and
+[Claude](https://code.claude.com/docs/en/github-actions) reviews it:
+
+| Label | Changes | Merged |
+|---|---|---|
+| `risk: green` | Under 50 lines, and only docs or new lines in `tests/`. Patch updates by Dependabot | By itself, after the review and CI |
+| `risk: yellow` | Everything else. Minor updates by Dependabot | By you |
+| `risk: red` | Over 400 lines, or workflows, defaults, provider versions, or a module's rulesets, security, Actions policy, members or teams. Major updates by Dependabot | By you |
+
+[risk.sh](.github/scripts/risk.sh) has the exact rules. Claude and later pushes can raise the
+level, but nothing lowers it except changing the label yourself.
+
+- **Important findings** are inline comments, which block merging until you resolve them. If
+  one is wrong, say why when you resolve it, and correct [REVIEW.md](REVIEW.md).
+- **After a push**, Claude doesn't review again and a green PR no longer merges by itself. Add
+  the label `claude-review` for both. Updating the branch from `main` is also a push.
+- **PRs from forks** get no label and no review. Dependabot's are only reviewed if you add
+  `claude-review`.
+
+To set it up:
+
+1. Run `claude setup-token` (needs a Claude subscription) and save the result with
+   `gh secret set CLAUDE_CODE_OAUTH_TOKEN`. It expires after a year. Reviews count towards
+   the limits of your subscription.
+2. Create the labels `risk: green`, `risk: yellow`, `risk: red` and `claude-review`.
+3. Set `required_status_checks = ["check", "risk"]` for the repository and apply.
+4. To let green PRs merge by themselves, run `gh variable set AUTO_MERGE_GREEN --body true`.
+   Delete the variable to stop it.
