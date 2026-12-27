@@ -252,8 +252,8 @@ variable "enable_private_secret_scanning" {
 }
 
 ###############################################################################
-# Rulesets for every repository. Off by default: they need GitHub Team or
-# Enterprise and also cover repositories that aren't managed here.
+# Rulesets for every repository. They need GitHub Team or Enterprise and also cover
+# repositories that aren't managed here.
 ###############################################################################
 
 variable "protect_default_branches" {

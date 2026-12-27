@@ -23,6 +23,12 @@ override_resource {
   values = { id = "my-org" }
 }
 
+# No repository exists yet, unless a test says otherwise.
+override_data {
+  target = data.github_repository.existing
+  values = { repo_id = null, visibility = null, topics = null }
+}
+
 # From defaults.auto.tfvars.
 variable "repository_defaults" {
   type = any
@@ -118,11 +124,6 @@ run "layer_repository_settings" {
     }
   }
 
-  override_data {
-    target = data.github_repository.existing
-    values = { repo_id = null, visibility = null, topics = null }
-  }
-
   assert {
     condition     = local.repositories["inherits"].has_wiki && local.repositories["inherits"].license_template == "apache-2.0" && length(local.repositories["inherits"].required_status_checks) == 2
     error_message = "A repository must inherit the settings it doesn't set."
@@ -153,11 +154,6 @@ run "reject_unknown_settings" {
     }
   }
 
-  override_data {
-    target = data.github_repository.existing
-    values = { repo_id = null, visibility = null, topics = null }
-  }
-
   expect_failures = [data.github_repository.existing["typo"]]
 
   assert {
@@ -176,11 +172,6 @@ run "reject_unknown_repository_overrides" {
     }
   }
 
-  override_data {
-    target = data.github_repository.existing
-    values = { repo_id = null, visibility = null, topics = null }
-  }
-
   expect_failures = [data.github_repository.existing["inherits"]]
 }
 
@@ -194,12 +185,27 @@ run "reject_unknown_defaults" {
     organization          = { default_repository_permission = "none" }
   }
 
-  override_data {
-    target = data.github_repository.existing
-    values = { repo_id = null, visibility = null, topics = null }
+  expect_failures = [data.github_repository.existing["my-repo"], data.github_rest_api.organization[0]]
+}
+
+# A missing default is a type error, which expect_failures can't catch. So this checks
+# what causes that error: a setting with a default must not be optional in the type.
+run "defaults_are_required" {
+  command = plan
+
+  variables {
+    repositories = { my-repo = { visibility = "public" } }
   }
 
-  expect_failures = [data.github_repository.existing["my-repo"], data.github_rest_api.organization[0]]
+  assert {
+    condition     = alltrue([for name in keys(var.repository_defaults) : !can(regex("(?m)^\\s*${name}\\s*=\\s*optional\\(", file("config.tf")))])
+    error_message = "A setting in repository_defaults must not be optional() in config.tf, or leaving it out of defaults.auto.tfvars goes unnoticed."
+  }
+
+  assert {
+    condition     = alltrue([for name in keys(var.organization_defaults) : !can(regex("(?m)^\\s*${name}\\s*=\\s*optional\\(", file("organization.tf")))])
+    error_message = "A setting in organization_defaults must not be optional() in organization.tf, or leaving it out of defaults.auto.tfvars goes unnoticed."
+  }
 }
 
 run "reject_visibility_in_defaults" {
@@ -280,11 +286,6 @@ run "organization_is_opt_in" {
     repositories = {
       managed = { visibility = "public" }
     }
-  }
-
-  override_data {
-    target = data.github_repository.existing
-    values = { repo_id = null, visibility = null, topics = null }
   }
 
   assert {

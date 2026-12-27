@@ -2,11 +2,14 @@
 locals {
   manage_organization = var.organization != null
 
+  # merge() ignores null.
+  merged_organization_settings = merge(var.organization_defaults, var.organization)
+
   # Every setting an organization may have. A new setting must also be passed to the
-  # module below, and added to defaults.auto.tfvars.
+  # module below, and added to defaults.auto.tfvars. It is only optional here if it has
+  # no default there.
   organization_settings = convert(
-    # merge() ignores null.
-    merge(var.organization_defaults, var.organization),
+    local.merged_organization_settings,
     object({
       existing_ruleset_id                      = optional(number)
       billing_email                            = optional(string)
@@ -18,22 +21,22 @@ locals {
       location                                 = optional(string)
       twitter_username                         = optional(string)
       default_repository_permission            = optional(string)
-      members_can_create_public_repositories   = optional(bool)
-      members_can_create_private_repositories  = optional(bool)
-      members_can_create_internal_repositories = optional(bool)
-      members_can_create_public_pages          = optional(bool)
-      members_can_create_private_pages         = optional(bool)
-      members_can_fork_private_repositories    = optional(bool)
-      has_organization_projects                = optional(bool)
-      has_repository_projects                  = optional(bool)
-      web_commit_signoff_required              = optional(bool)
-      restrict_actions_to_verified             = optional(bool)
-      allowed_actions_patterns                 = optional(list(string))
-      fork_pr_approval_policy                  = optional(string)
-      enable_private_secret_scanning           = optional(bool)
-      protect_default_branches                 = optional(bool)
-      protect_release_tags                     = optional(bool)
-      release_tag_patterns                     = optional(list(string))
+      members_can_create_public_repositories   = bool
+      members_can_create_private_repositories  = bool
+      members_can_create_internal_repositories = bool
+      members_can_create_public_pages          = bool
+      members_can_create_private_pages         = bool
+      members_can_fork_private_repositories    = bool
+      has_organization_projects                = bool
+      has_repository_projects                  = bool
+      web_commit_signoff_required              = bool
+      restrict_actions_to_verified             = bool
+      allowed_actions_patterns                 = list(string)
+      fork_pr_approval_policy                  = string
+      enable_private_secret_scanning           = bool
+      protect_default_branches                 = bool
+      protect_release_tags                     = bool
+      release_tag_patterns                     = list(string)
       members                                  = optional(map(string))
       teams = optional(map(object({
         description  = optional(string)
@@ -63,7 +66,7 @@ locals {
 
   # convert() drops these without an error. Rejected below.
   unknown_organization_settings = concat(
-    tolist(setsubtract(keys(merge(var.organization_defaults, var.organization)), keys(local.organization_settings))),
+    tolist(setsubtract(keys(local.merged_organization_settings), keys(local.organization_settings))),
     flatten([
       for name, settings in merge({}, try(var.organization.teams, {})) : [
         for key in setsubtract(keys(settings), keys(local.organization_settings.teams[name])) : "teams.${name}.${key}"

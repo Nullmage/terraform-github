@@ -146,8 +146,8 @@ variable "codeql_languages" {
 }
 
 ###############################################################################
-# Best practices. On by default, except those that need 2+ maintainers, DCO, a
-# file in the target repository or a GitHub plan that offers them; see README.
+# Best practices, see README. Some need 2+ maintainers, DCO, a file in the target
+# repository or a GitHub plan that offers them.
 ###############################################################################
 
 variable "allow_auto_merge" {
