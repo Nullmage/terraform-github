@@ -47,6 +47,7 @@ repositories = {
     # allowed_actions_patterns = ["my-org/my-action@*"]
     # Languages CodeQL analyses, next to the workflows:
     # codeql_languages = ["actions", "python"]
+    # codeql_query_suite = "extended" # finds more, with more false positives
 
     # --- Deployment environments (none by default) ---
     # Only the default branch can deploy, unless you list others. Removing an environment

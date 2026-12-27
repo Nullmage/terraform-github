@@ -151,6 +151,17 @@ variable "codeql_languages" {
   nullable    = false
 }
 
+variable "codeql_query_suite" {
+  description = "Queries that CodeQL default setup runs: default or extended, which finds more but with more false positives."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = contains(["default", "extended"], var.codeql_query_suite)
+    error_message = "${var.name}: codeql_query_suite must be one of: default, extended."
+  }
+}
+
 ###############################################################################
 # Best practices, see README. Some need 2+ maintainers, DCO, a file in the target
 # repository or a GitHub plan that offers them.
@@ -290,9 +301,31 @@ variable "require_linear_history" {
 }
 
 variable "require_code_scanning_results" {
-  description = "Block merges when CodeQL finds errors or high/critical security alerts."
+  description = "Block merges until CodeQL has run, and when it finds alerts at or above code_scanning_alerts_threshold or code_scanning_security_alerts_threshold."
   type        = bool
   nullable    = false
+}
+
+variable "code_scanning_alerts_threshold" {
+  description = "Which CodeQL alerts block a merge when require_code_scanning_results = true, apart from security alerts: none, errors, errors_and_warnings or all."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = contains(["none", "errors", "errors_and_warnings", "all"], var.code_scanning_alerts_threshold)
+    error_message = "${var.name}: code_scanning_alerts_threshold must be one of: none, errors, errors_and_warnings, all."
+  }
+}
+
+variable "code_scanning_security_alerts_threshold" {
+  description = "Which CodeQL security alerts block a merge when require_code_scanning_results = true: none, critical, high_or_higher, medium_or_higher or all."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = contains(["none", "critical", "high_or_higher", "medium_or_higher", "all"], var.code_scanning_security_alerts_threshold)
+    error_message = "${var.name}: code_scanning_security_alerts_threshold must be one of: none, critical, high_or_higher, medium_or_higher, all."
+  }
 }
 
 variable "protect_release_tags" {
