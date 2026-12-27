@@ -121,6 +121,5 @@ case "${1:-}" in
   classify) classify "$2" ;;
   raise) raise "$2" "$3" ;;
   stop-auto-merge) stop_auto_merge "$2" ;;
-  update-level) update_level ;; # for testing: reads commit messages from stdin
   *) sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
