@@ -5,13 +5,11 @@ variable "owner" {
   default = null
 
   validation {
-    condition     = var.owner != null
-    error_message = "No owner is set. Pass the owner's file: terraform plan -var-file=\"owners/${replace(coalesce(var.workspace, terraform.workspace), "/^default$/", "<owner>")}.tfvars\""
-  }
-
-  validation {
-    condition     = var.owner == null || var.owner == coalesce(var.workspace, terraform.workspace)
-    error_message = "The owner is ${coalesce(var.owner, "unset")}, but the selected workspace is ${coalesce(var.workspace, terraform.workspace)}. Select the workspace named after the owner (terraform workspace select ${coalesce(var.owner, "unset")}), or pass another -var-file."
+    condition = var.owner == local.workspace
+    error_message = (var.owner == null
+      ? "No owner is set. Pass the owner's file: terraform plan -var-file=\"owners/${replace(local.workspace, "/^default$/", "<owner>")}.tfvars\""
+      : "The owner is ${var.owner}, but the selected workspace is ${local.workspace}. Select the workspace named after the owner (terraform workspace select ${var.owner}), or pass another -var-file."
+    )
   }
 }
 
@@ -43,10 +41,10 @@ variable "repositories" {
 
   # Without this, a file without repositories would plan to archive every repository
   # in state. An organization may have no managed repositories, so there it is only a
-  # warning, see outputs.tf.
+  # warning, see outputs.tf. Skipped if var.owner is invalid, because the message uses it.
   validation {
-    condition     = length(var.repositories) > 0 || var.organization != null || var.owner == null
-    error_message = "No repositories are set for ${coalesce(var.owner, "unset")}. Applying this would archive every repository in its state."
+    condition     = length(var.repositories) > 0 || local.manage_organization
+    error_message = "No repositories are set for ${var.owner}. Applying this would archive every repository in its state."
   }
 }
 
@@ -72,4 +70,8 @@ variable "workspace" {
   description = "For the tests only: the workspace to act as, whichever one is selected. Leave unset otherwise."
   type        = string
   default     = null
+}
+
+locals {
+  workspace = coalesce(var.workspace, terraform.workspace)
 }

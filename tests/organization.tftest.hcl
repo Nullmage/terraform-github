@@ -258,14 +258,10 @@ run "warn_when_admins_can_delete_or_publish" {
   }
 
   variables {
-    existing = {
-      id                                 = 1
-      login                              = "my-org"
-      billing_email                      = "billing@example.com"
-      two_factor_requirement_enabled     = true
+    existing = merge(var.existing, {
       members_can_delete_repositories    = true
       members_can_change_repo_visibility = true
-    }
+    })
   }
 
   expect_failures = [check.repositories_protected_from_their_admins]
