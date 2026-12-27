@@ -87,15 +87,21 @@ dependabot red patch .pre-commit-config.yaml
 dependabot red patch $lock versions.tf
 dependabot red patch .github/workflows/ci.yml
 
-# Arguments: expected level, current level, new level, who enabled auto-merge, and whether
-# auto-merge must be turned off.
+# Arguments: expected level, current levels, new level, who enabled auto-merge, and whether
+# auto-merge must be turned off. Afterwards, the PR must have only the label of the expected
+# level.
 raise() {
-  local name="raise ${2:-unlabelled} to $3, auto-merge by ${4:-nobody}" labels='' off=no
-  if [[ -n $2 ]]; then labels="$2\n"; fi
+  local name="raise ${2:-unlabelled} to $3, auto-merge by ${4:-nobody}" labels='' off=no label removed=''
+  for label in $2; do
+    labels+="$label\n"
+    if [[ $label != "$1" ]]; then removed+="risk%3A%20$label "; fi
+  done
   : > "$CALLS"
   expect "$name" "$1" "$(LABELS=$labels ENABLED_BY=$4 bash risk.sh raise 1 "$3")"
   if grep -q -- '--disable-auto' "$CALLS"; then off=yes; fi
   expect "$name, turned off" "$5" "$off"
+  expect "$name, label added" "risk: $1" "$(sed -n 's/.*labels\[\]=\(risk: [a-z]*\).*/\1/p' "$CALLS")"
+  expect "$name, labels removed" "$removed" "$(sed -n 's/^api -X DELETE .*\/labels\/\([^ ]*\).*/\1/p' "$CALLS" | tr '\n' ' ')"
 }
 
 raise green '' green app/github-actions no
@@ -103,6 +109,8 @@ raise yellow green yellow app/github-actions yes
 raise yellow green yellow someone no
 raise red red green app/github-actions yes
 raise red yellow red '' no
+raise yellow yellow yellow '' no
+raise red 'green red' yellow '' no
 
 if bash risk.sh raise 1 purple > /dev/null 2>&1; then accepted=yes; else accepted=no; fi
 expect 'raise to an unknown level is accepted' no "$accepted"

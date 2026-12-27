@@ -174,6 +174,22 @@ run "layer_repository_settings" {
   }
 }
 
+run "archive_unless_turned_off" {
+  command = plan
+
+  variables {
+    repositories = {
+      default    = { visibility = "public" }
+      disposable = { visibility = "public", archive_on_destroy = false }
+    }
+  }
+
+  assert {
+    condition     = output.repositories["default"].archive_on_destroy && !output.repositories["disposable"].archive_on_destroy
+    error_message = "A repository must be archived instead of deleted, unless its own settings say otherwise."
+  }
+}
+
 run "reject_unknown_settings" {
   command = plan
 
