@@ -228,9 +228,9 @@ variable "restrict_actions_to_verified" {
 }
 
 variable "allowed_actions_patterns" {
-  description = "Extra action patterns allowed when restrict_actions_to_verified = true. The default is the action python-base's CI uses."
+  description = "Extra action patterns allowed when restrict_actions_to_verified = true."
   type        = list(string)
-  default     = ["astral-sh/setup-uv@*"]
+  default     = []
   nullable    = false
 }
 

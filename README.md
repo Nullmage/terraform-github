@@ -1,20 +1,20 @@
 # terraform-github
 
 Terraform configuration that applies secure, consistent settings to GitHub
-repositories such as [Nullmage/python-base](https://github.com/Nullmage/python-base).
+repositories.
 It can either **create** a new repository or **adopt** an existing one:
 Terraform looks the repository up, and if it exists it is adopted, otherwise it
 is created.
 
 The defaults follow current [best practices](#best-practices). A repository opts
-out of a setting in its own YAML file.
+out of a setting in its own configuration.
 
 Optionally, it also manages an organization: settings, members, teams and more. See
 [docs/organizations.md](docs/organizations.md).
 
 ## Prerequisites
 
-- Terraform >= 1.9
+- Terraform >= 1.15
 - [GitHub CLI](https://cli.github.com/), logged in (`gh auth login`). It applies
   the settings the provider doesn't support (see [Known gaps](#known-gaps)).
 - A token with admin rights on the target repo, exported as `GITHUB_TOKEN`:
@@ -34,52 +34,89 @@ $env:GITHUB_TOKEN = gh auth token     # bash: export GITHUB_TOKEN="$(gh auth tok
 
 | Path | Contents |
 |---|---|
-| `*.tf` | Root module: loads the configuration, adopts what already exists and calls the modules |
+| `*.tf` | Root module: checks the configuration, adopts what already exists and calls the modules |
 | [`modules/repository`](modules/repository) | Everything that is managed for one repository |
 | [`modules/organization`](modules/organization) | Everything that is managed for an organization (optional) |
-| `repos/` | Your configuration, one YAML file per repository (not in this git repository) |
+| `owners/` | Your configuration, one `.tfvars` file per owner (not in this git repository) |
 
 ## Usage
 
-Each managed repository is described by one file, `repos/<repository>.yml`. The
-file name is the repository name. All repositories share one state and belong to
-one owner, set in `terraform.tfvars`. To manage more owners, use
-[one workspace per owner](docs/organizations.md#one-workspace-per-owner).
+Each owner, a GitHub user or organization, is described by one file,
+`owners/<owner>.tfvars`, which lists its repositories. Each owner also has its own
+Terraform workspace, and so its own state. The workspace name **is** the owner.
 
 ```powershell
 # Once
 terraform init
-New-Item -ItemType Directory -Force repos
-Copy-Item terraform.tfvars.example terraform.tfvars       # then edit
+New-Item -ItemType Directory -Force owners
 
-# Once per repository
-Copy-Item repository.yml.example repos/my-repo.yml        # then edit
+# Once per owner
+Copy-Item owner.tfvars.example owners/my-user.tfvars      # then edit
+terraform workspace new my-user
 
-terraform plan
-terraform apply
+terraform workspace select my-user
+terraform plan -var-file="owners/my-user.tfvars"
+terraform apply -var-file="owners/my-user.tfvars"
 ```
+
+The plan fails if the workspace and the file belong to different owners. Applying
+one owner's file to another owner's state would archive repositories.
 
 [modules/repository/variables.tf](modules/repository/variables.tf) describes the
 settings; `existing_ruleset_id` (see below) is the only one not listed there. The
-plan fails if a file contains an unknown setting.
+plan also fails on an unknown setting. Two mistakes are harder to spot:
 
-`repos/`, `terraform.tfvars` and the state are ignored by git, because they
-describe your own repositories. Make `repos/` a private git repository of its
-own to keep its history, and back up `terraform.tfstate`. The pre-commit hooks
-here don't run for that repository, so give it its own `.pre-commit-config.yaml`
-with the `check-yaml` hook. Files starting with a dot are not read as repositories.
+- A value of the wrong type fails with, for example, `a bool is required`, without
+  naming the repository or the setting.
+- A repository that is listed twice isn't reported. The last entry wins.
+
+`owners/` and the state are ignored by git, because they describe your own
+repositories. Make `owners/` a private git repository of its own to keep its
+history, and back up `terraform.tfstate.d/`. The pre-commit hooks here don't run for
+that repository.
 
 If the state is lost, set `existing_ruleset_id` for every repository and apply.
 The repositories and those rulesets are imported again and the remaining
 settings are re-applied. Delete the *Protect release tags* rulesets first, or
 they are duplicated.
 
+### Share settings between repositories
+
+`repository_defaults` holds settings that every repository of the owner inherits:
+
+```hcl
+# owners/my-user.tfvars
+repository_defaults = {
+  has_wiki                 = true
+  allowed_actions_patterns = ["my-org/my-action@*"]
+}
+
+repositories = {
+  my-repo    = { visibility = "public" }                   # has a wiki
+  my-library = { visibility = "public", has_wiki = false } # doesn't
+}
+```
+
+- A repository's own setting wins, then `repository_defaults`, then the default in
+  [modules/repository/variables.tf](modules/repository/variables.tf).
+- Values are replaced as a whole. A repository that sets `allowed_actions_patterns`
+  must list every pattern it needs.
+- `null` on a repository skips `repository_defaults`.
+- `visibility` and `existing_ruleset_id` must be set for each repository.
+
+To share defaults between owners, put `repository_defaults` in
+`defaults.auto.tfvars` in this directory, which Terraform loads by itself. An owner
+file that also sets `repository_defaults` replaces the shared ones entirely.
+
 ### Adopt an existing repository
 
-```yaml
-# repos/my-repo.yml
-visibility: private   # the visibility it has today
-# existing_ruleset_id: 12345678   # if the repo already has a default-branch ruleset
+```hcl
+repositories = {
+  my-repo = {
+    visibility = "private" # the visibility it has today
+    # existing_ruleset_id = 12345678 # if the repo already has a default-branch ruleset
+  }
+}
 ```
 
 The repository exists, so an `import` block brings it into state. Check the
@@ -89,7 +126,7 @@ destroy or replace. Read the in-place updates too:
 - `visibility` must not change unless you mean it to. It has no default, and the
   plan warns when it would make a repository public.
 - Issues, Projects, the wiki and Discussions switch to the defaults
-  [below](#what-is-managed). Opt out with `has_wiki: true` and so on.
+  [below](#what-is-managed). Opt out with `has_wiki = true` and so on.
 - `description`, `homepage_url` and `topics` keep their current values unless
   you set them. Set `""` or `[]` to clear them.
 
@@ -102,12 +139,16 @@ second one is created next to it.
 
 ### Create a new repository
 
-```yaml
-# repos/my-new-project.yml
-visibility: public
-template_repository:
-  owner: Nullmage
-  repository: python-base
+```hcl
+repositories = {
+  my-new-project = {
+    visibility = "public"
+    template_repository = {
+      owner      = "my-org"
+      repository = "my-template"
+    }
+  }
+}
 ```
 
 The repository doesn't exist, so the plan shows `will be created`. If you
@@ -115,35 +156,63 @@ expected to adopt an existing repository, stop: the name is misspelled, or the
 token can't see the repository (a private repo the token has no access to looks
 missing).
 
-Creating from the python-base template brings its CI workflow. That workflow's
-`check` job provides the status check the ruleset requires. Without a template
-the repository is initialised with an MIT licence (`license_template`). In that
-case, no PR can be merged until you turn these off:
+Without a template, the repository is initialised with an MIT licence
+(`license_template`). It then has no workflows for CodeQL to analyse, so no PR can
+be merged until you set `enable_codeql_default_setup = false` and
+`require_code_scanning_results = false`. Remove both once the repository contains
+code in `codeql_languages`.
 
-- `required_status_checks: []` until a CI job called `check` exists
-- `enable_codeql_default_setup: false` and
-  `require_code_scanning_results: false` until the repository contains code in
-  `codeql_languages`
+Once the repository has CI, list its jobs in `required_status_checks`. Until then,
+PRs can be merged without passing any CI.
 
 ### Stop managing or rename a repository
 
 > [!WARNING]
-> Deleting or renaming a file in `repos/` **archives** that repository on the
-> next apply, or deletes it if it was applied with `archive_on_destroy: false`.
+> Removing or renaming an entry in `repositories` **archives** that repository on the
+> next apply, or deletes it if it was applied with `archive_on_destroy = false`.
 
-Change the state first. These commands are for bash or PowerShell 7.3+; Windows
+Select the owner's workspace and change the state first. These commands are for bash or PowerShell 7.3+; Windows
 PowerShell 5.1 needs `\"` instead of `"` inside the single quotes.
 
 ```powershell
-# Stop managing it, then delete repos/my-repo.yml
+# Stop managing it, then remove its entry from the owner's file
 terraform state rm 'module.repositories["my-repo"]'
 
-# Rename it on GitHub first, then run this and rename the file to repos/new-name.yml
+# Rename it on GitHub first, then run this and rename its entry
 terraform state mv 'module.repositories["my-repo"]' 'module.repositories["new-name"]'
 ```
 
 Check the plan after a rename: it must not create, replace or destroy the
 repository.
+
+### Move from the YAML configuration
+
+Earlier versions read `repos/<repository>.yml` and `organization.yml`, and used the
+`default` workspace for one of the owners. To move to one file per owner:
+
+1. Copy the settings of each YAML file into `owners/<owner>.tfvars`.
+2. Copy the state of the `default` workspace to one named after its owner. The
+   original `terraform.tfstate` stays where it is, as a backup:
+
+   ```powershell
+   terraform workspace new -state="terraform.tfstate" my-user
+   ```
+
+3. These defaults are now empty or shorter. To keep the old ones, set them:
+
+   ```hcl
+   repository_defaults = {
+     required_status_checks   = ["check"]
+     codeql_languages         = ["actions", "python"]
+     allowed_actions_patterns = ["astral-sh/setup-uv@*"]
+   }
+   ```
+
+   If the owner is an organization that restricts actions, set
+   `allowed_actions_patterns` in `organization` instead.
+
+4. Run `terraform plan` with the new file. It must show no changes that the old
+   configuration didn't show.
 
 ## What is managed
 
@@ -151,13 +220,13 @@ repository.
 |---|---|---|
 | General | visibility (required, no default), Issues ✔, Projects ✔, Wiki ✘, Discussions ✘ | `github_repository` |
 | Pull requests | squash merge only (title = PR title, message = PR body), auto-delete head branches, auto-merge allowed, "update branch" suggested | `github_repository` |
-| Ruleset *Protect main* (default branch) | block deletion and force push, require PR (0 approvals, squash only, resolved conversations, stale approvals dismissed), signed commits, linear history, up-to-date branch, status check `check` from GitHub Actions, no serious CodeQL alerts | `github_repository_ruleset` |
+| Ruleset *Protect main* (default branch) | block deletion and force push, require PR (0 approvals, squash only, resolved conversations, stale approvals dismissed), signed commits, linear history, no serious CodeQL alerts; opt-in: status checks from GitHub Actions on an up-to-date branch | `github_repository_ruleset` |
 | Ruleset *Protect release tags* | `v*` tags can't be deleted or moved | `github_repository_ruleset` |
 | Releases | immutable (tag and assets locked once published) | `terraform_data` + `gh api` |
 | Secret scanning | enabled + push protection | `github_repository` |
 | Dependabot | alerts + security updates | `github_repository_vulnerability_alerts`, `github_repository_dependabot_security_updates` |
 | Private vulnerability reporting | enabled | `terraform_data` + `gh api` |
-| CodeQL | default setup (actions, python; default suite) | `terraform_data` + `gh api` |
+| CodeQL | default setup (`actions`, which means workflows, unless you add languages; default suite) | `terraform_data` + `gh api` |
 | Actions | only GitHub-owned, verified and explicitly allowed actions, **full-length SHA pinning required** | `github_actions_repository_permissions` |
 | Workflow token | `GITHUB_TOKEN` read-only, Actions can't approve PRs | `github_workflow_repository_permissions` |
 | Fork pull requests | workflows need approval for all external contributors (public repositories) | `terraform_data` + `gh api` |
@@ -175,10 +244,10 @@ managed either.
    releases** and **fork pull request approval**. These are applied by `terraform_data` resources running `gh api`.
    They re-run when their inputs change, but drift made in the UI is **not
    detected**. To re-apply, run for example
-   `terraform apply -replace='module.repositories["my-repo"].terraform_data.codeql_default_setup'`
+   `terraform apply -var-file="owners/my-user.tfvars" -replace='module.repositories["my-repo"].terraform_data.codeql_default_setup'`
    (for quoting in Windows PowerShell 5.1, see
    [above](#stop-managing-or-rename-a-repository)).
-2. **Actions lockfile policy.** `require_actions_lockfile: true` creates it,
+2. **Actions lockfile policy.** `require_actions_lockfile = true` creates it,
    also with `gh api`, but setting the variable back to `false` leaves it in place.
    Delete or disable it under Settings > Actions > Policies. Don't use
    `-replace` on it either: that creates a second policy.
@@ -186,7 +255,7 @@ managed either.
    requests"**. GitHub enables it by default and the provider can't set it. It
    has no effect while `required_approving_review_count` is 0.
 
-`archive_on_destroy: true` (default) means `terraform destroy` **archives**
+`archive_on_destroy = true` (default) means `terraform destroy` **archives**
 every managed repository and never deletes it.
 
 ## Best practices
@@ -197,7 +266,7 @@ every managed repository and never deletes it.
 |---|---|
 | `dismiss_stale_reviews_on_push` | An approval covers the code that is merged, not an earlier revision. Only matters once approvals are required. |
 | `required_review_thread_resolution` | No unresolved review feedback is merged by accident. |
-| `strict_required_status_checks` | CI must have run against the latest base branch, which avoids "green PR, red main". `allow_update_branch` and `allow_auto_merge` keep it painless. |
+| `strict_required_status_checks` | Required checks must have run against the latest base branch, which avoids "green PR, red main". `allow_update_branch` and `allow_auto_merge` keep it painless. |
 | `required_status_checks_integration_id` | Only GitHub Actions can report the required checks. Set `null` if another CI system reports them. |
 | `require_signed_commits` | Commits on `main` are verifiably authored (squash merges made in the UI are signed by GitHub). |
 | `require_linear_history` | Makes "no merge commits" an explicit rule instead of a side effect of squash-only. |
@@ -212,11 +281,13 @@ every managed repository and never deletes it.
 
 | Variable | When |
 |---|---|
-| `required_approving_review_count: 1` | Four-eyes principle, with 2+ maintainers. A solo maintainer can't approve their own PRs. |
+| `required_status_checks` | As soon as the repository has CI: the listed jobs must pass before merging. |
+| `codeql_languages` | The repository contains code in a language that CodeQL supports. |
+| `required_approving_review_count = 1` | Four-eyes principle, with 2+ maintainers. A solo maintainer can't approve their own PRs. |
 | `require_last_push_approval` | With 2+ maintainers: someone other than the last pusher must approve. |
 | `require_code_owner_review` | With 2+ maintainers: owners of sensitive paths (workflows, infra) must approve. Needs a `CODEOWNERS` file. |
 | `web_commit_signoff_required` | Projects that use the DCO. |
-| `secret_scanning_non_provider_patterns` | Where GitHub offers it: also catches generic secrets such as private keys and connection strings. On python-base (public, personal account) GitHub accepts the setting but leaves it off. |
+| `secret_scanning_non_provider_patterns` | Where GitHub offers it: also catches generic secrets such as private keys and connection strings. On public repositories of a personal account, GitHub accepts the setting but leaves it off. |
 | `require_actions_lockfile` | Once the repository has an Actions lockfile, see below. |
 
 ### Actions lockfile
@@ -235,7 +306,7 @@ lockfile, so commit the lockfile first:
    ```
 
 2. Open a PR and merge it.
-3. Set `require_actions_lockfile: true` in `repos/<repository>.yml` and apply.
+3. Set `require_actions_lockfile = true` for the repository and apply.
 
 Run `gh actions-lock` again after adding a workflow or changing a `uses:`.
 Dependabot updates the lockfile in its own PRs. SHA pinning stays required.
@@ -245,9 +316,8 @@ Dependabot updates the lockfile in its own PRs. SHA pinning stays required.
 - **CODEOWNERS** with at least `/.github/ @owner`, so workflow changes need owner review.
 - **SECURITY.md** describing how to use private vulnerability reporting.
 - **dependabot.yml** covering `github-actions` (keeps the pinned SHAs current)
-  and the Python ecosystem (`uv` / `pip`).
+  and the package managers the repository uses.
 - An explicit least-privilege `permissions:` block in every workflow.
-  python-base already does this.
 
 ### For this Terraform project
 
@@ -264,7 +334,7 @@ Dependabot updates the lockfile in its own PRs. SHA pinning stays required.
   repos rather than a classic PAT.
 - **CI** runs the pre-commit hooks, including the tests, on every PR
   ([ci.yml](.github/workflows/ci.yml)). It needs no secrets. Running `terraform plan` or
-  `apply` in CI would also need remote state and a checkout of your private `repos/`
+  `apply` in CI would also need remote state and a checkout of your private `owners/`
   repository.
 - **Keep the provider current**: Dependabot proposes provider bumps in
   `.terraform.lock.hcl`. Newer versions may add native support for the [Known gaps](#known-gaps).

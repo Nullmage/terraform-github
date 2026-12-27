@@ -2,7 +2,8 @@
 
 Optional. Terraform can also manage an organization: its settings, Actions
 policy, security defaults for new repositories, rulesets, members and teams.
-Nothing of this is looked up or changed until you add an organization file.
+Nothing of this is looked up or changed until you set `organization` in the owner's
+file.
 
 - [Set up](#set-up)
 - [Adopt an organization](#adopt-an-organization)
@@ -20,34 +21,37 @@ gh auth refresh -h github.com -s admin:org
 $env:GITHUB_TOKEN = gh auth token     # bash: export GITHUB_TOKEN="$(gh auth token)"
 ```
 
-### One workspace per owner
+An organization is an owner like any other, with its own file and workspace (see
+[Usage](../README.md#usage)). Its settings go in `organization`, next to
+`repositories`:
 
-Each owner has its own Terraform workspace, and so its own state. The workspace
-name **is** the owner, which keeps their files and state together. In the `default`
-workspace, don't change `owner` once there is state.
+```hcl
+# owners/my-org.tfvars
+owner = "my-org"
 
-| Workspace | Owner | Organization file | Repository files |
-|---|---|---|---|
-| `default` | `owner` in `terraform.tfvars` | `organization.yml` | `repos/` |
-| `my-org` | `my-org` | `owners/my-org/organization.yml` | `owners/my-org/repos/` |
+organization = {
+  default_repository_permission = "none"
+}
 
-```powershell
-terraform workspace new my-org        # later: terraform workspace select my-org
-New-Item -ItemType Directory -Force owners/my-org
-Copy-Item organization.yml.example owners/my-org/organization.yml   # then edit
-
-terraform plan
-terraform apply
+repositories = {
+  my-repo = { visibility = "private" }
+}
 ```
 
-Check which workspace is selected (`terraform workspace show`) before you apply.
+```powershell
+Copy-Item owner.tfvars.example owners/my-org.tfvars       # then edit
+terraform workspace new my-org        # later: terraform workspace select my-org
 
-`owners/` and `organization.yml` are ignored by git. Make `owners/my-org/` a
-private git repository of its own to keep its history. `organization.yml` in the
-root of this project has no history, so prefer a named workspace.
+terraform plan -var-file="owners/my-org.tfvars"
+terraform apply -var-file="owners/my-org.tfvars"
+```
 
-An organization can be managed without any of its repositories. If no repository
-files are found, Terraform therefore only warns. Take that warning seriously if you
+[modules/organization/variables.tf](../modules/organization/variables.tf) describes
+the settings. In addition, `existing_ruleset_id` adopts an existing default-branch
+ruleset instead of adding a second one.
+
+An organization can be managed without any of its repositories. If `repositories` is
+empty, Terraform therefore only warns. Take that warning seriously if you
 do manage repositories: applying would archive them.
 
 ## Adopt an organization
@@ -98,32 +102,40 @@ teams and team notification settings.
 
 GitHub refuses a list of allowed actions per repository when the organization
 restricts actions, which it does by default here. The organization's policy then
-applies, and the plan fails if a repository file sets `allowed_actions_patterns` or
-`restrict_actions_to_verified`. Move those patterns to the organization file.
+applies, and the plan fails if a repository or `repository_defaults` sets
+`allowed_actions_patterns` or `restrict_actions_to_verified`. Move those patterns to
+`organization`.
 
-If repositories of the organization were already managed before you added the
-organization file, take their own policy out of the state first. Otherwise the apply
+If repositories of the organization were already managed before you set
+`organization`, take their own policy out of the state first. Otherwise the apply
 can fail with a 409 error:
 
 ```powershell
 terraform state rm 'module.repositories["my-repo"].github_actions_repository_permissions.this[0]'
 ```
 
-To keep a policy per repository, set `restrict_actions_to_verified: false` in the
-organization file.
+To keep a policy per repository, set `restrict_actions_to_verified = false` in
+`organization`.
 
 ## Members and teams
 
-```yaml
-members:
-  alice: admin
-  bob: member
-teams:
-  platform:
-    maintainers: [alice]
-    members: [bob]
-    repositories:
-      my-repo: push
+```hcl
+organization = {
+  default_repository_permission = "none"
+
+  members = {
+    alice = "admin"
+    bob   = "member"
+  }
+
+  teams = {
+    platform = {
+      maintainers  = ["alice"]
+      members      = ["bob"]
+      repositories = { my-repo = "push" }
+    }
+  }
+}
 ```
 
 > [!WARNING]
@@ -149,7 +161,7 @@ terraform state rm 'module.organization[0].github_membership.this["bob"]'
 
 ## Stop managing an organization
 
-Deleting the organization file makes the plan **fail** on purpose. Otherwise
+Removing `organization` from the owner's file makes the plan **fail** on purpose. Otherwise
 Terraform would remove the listed members and teams, and set the billing email to
 `email@example.com`. Change the state first:
 
@@ -157,7 +169,7 @@ Terraform would remove the listed members and teams, and set the billing email t
 terraform state rm module.organization
 ```
 
-Then delete the file. GitHub keeps all current settings.
+Then remove `organization`. GitHub keeps all current settings.
 
 For the same reason, `terraform destroy` fails in a workspace that manages an
 organization, also for its repositories.
@@ -167,7 +179,7 @@ organization, also for its repositories.
 1. Settings applied with `gh api` (fork pull request approval and the security
    configurations) are re-applied when their inputs change, but drift made in the
    UI is **not detected**. To re-apply, use `-replace`, for example
-   `terraform apply -replace='module.organization[0].terraform_data.fork_pr_approval'`.
+   `terraform apply -var-file="owners/my-org.tfvars" -replace='module.organization[0].terraform_data.fork_pr_approval'`.
 2. The security configurations stay on GitHub when you stop managing the
    organization.
 3. Someone who hasn't accepted their invitation doesn't count as a team member yet,

@@ -91,9 +91,9 @@ run "null_means_default" {
   }
 
   variables {
-    has_issues             = null
-    has_wiki               = null
-    required_status_checks = null
+    has_issues       = null
+    has_wiki         = null
+    codeql_languages = null
   }
 
   assert {
@@ -102,8 +102,49 @@ run "null_means_default" {
   }
 
   assert {
+    condition     = join(",", var.codeql_languages) == "actions"
+    error_message = "null must keep the default languages."
+  }
+}
+
+# Nothing may be assumed about the repository's CI.
+run "generic_defaults" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  assert {
+    condition     = length(one(github_repository_ruleset.protect_main.rules).required_status_checks) == 0
+    error_message = "No status check may be required by default."
+  }
+
+  assert {
+    condition     = one(github_actions_repository_permissions.this).allowed_actions == "selected" && length(one(one(github_actions_repository_permissions.this).allowed_actions_config).patterns_allowed) == 0
+    error_message = "Actions must be restricted, without exceptions, by default."
+  }
+}
+
+run "required_status_checks" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    required_status_checks = ["test"]
+  }
+
+  assert {
     condition     = one(one(github_repository_ruleset.protect_main.rules).required_status_checks).strict_required_status_checks_policy
-    error_message = "null must keep the default required status checks."
+    error_message = "Required checks must run against the latest base branch."
+  }
+
+  assert {
+    condition     = one(one(one(github_repository_ruleset.protect_main.rules).required_status_checks).required_check).context == "test" && one(one(one(github_repository_ruleset.protect_main.rules).required_status_checks).required_check).integration_id == 15368
+    error_message = "The listed checks must be required, from GitHub Actions."
   }
 }
 

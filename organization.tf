@@ -1,56 +1,52 @@
-# The organization is described by one YAML file, local.organization_path. Without
-# that file nothing here is looked up or managed.
+# Without var.organization, nothing here is looked up or managed.
 locals {
-  manage_organization = fileexists("${path.root}/${local.organization_path}")
+  manage_organization = var.organization != null
 
-  # null without a file, which merge() ignores.
-  organization_file_settings = local.manage_organization ? yamldecode(file("${path.root}/${local.organization_path}")) : null
-
-  # Every setting the file may contain. null means the default in
+  # Every setting an organization may have. null means the default in
   # modules/organization/variables.tf. A new setting must also be passed to the
   # module below.
-  organization_defaults = {
-    existing_ruleset_id                      = null
-    billing_email                            = null
-    name                                     = null
-    description                              = null
-    company                                  = null
-    blog                                     = null
-    email                                    = null
-    location                                 = null
-    twitter_username                         = null
-    default_repository_permission            = null
-    members_can_create_public_repositories   = null
-    members_can_create_private_repositories  = null
-    members_can_create_internal_repositories = null
-    members_can_create_public_pages          = null
-    members_can_create_private_pages         = null
-    members_can_fork_private_repositories    = null
-    has_organization_projects                = null
-    has_repository_projects                  = null
-    web_commit_signoff_required              = null
-    restrict_actions_to_verified             = null
-    allowed_actions_patterns                 = null
-    fork_pr_approval_policy                  = null
-    enable_private_secret_scanning           = null
-    protect_default_branches                 = null
-    protect_release_tags                     = null
-    release_tag_patterns                     = null
-    members                                  = null
-    teams                                    = null
-  }
-
-  organization_settings = merge(local.organization_defaults, local.organization_file_settings)
+  organization_settings = convert(
+    # merge() ignores null.
+    merge({}, var.organization),
+    object({
+      existing_ruleset_id                      = optional(number)
+      billing_email                            = optional(string)
+      name                                     = optional(string)
+      description                              = optional(string)
+      company                                  = optional(string)
+      blog                                     = optional(string)
+      email                                    = optional(string)
+      location                                 = optional(string)
+      twitter_username                         = optional(string)
+      default_repository_permission            = optional(string)
+      members_can_create_public_repositories   = optional(bool)
+      members_can_create_private_repositories  = optional(bool)
+      members_can_create_internal_repositories = optional(bool)
+      members_can_create_public_pages          = optional(bool)
+      members_can_create_private_pages         = optional(bool)
+      members_can_fork_private_repositories    = optional(bool)
+      has_organization_projects                = optional(bool)
+      has_repository_projects                  = optional(bool)
+      web_commit_signoff_required              = optional(bool)
+      restrict_actions_to_verified             = optional(bool)
+      allowed_actions_patterns                 = optional(list(string))
+      fork_pr_approval_policy                  = optional(string)
+      enable_private_secret_scanning           = optional(bool)
+      protect_default_branches                 = optional(bool)
+      protect_release_tags                     = optional(bool)
+      release_tag_patterns                     = optional(list(string))
+      members                                  = optional(map(string))
+      teams = optional(map(object({
+        description  = optional(string)
+        privacy      = optional(string)
+        members      = optional(list(string), [])
+        maintainers  = optional(list(string), [])
+        repositories = optional(map(string), {})
+      })), {})
+    })
+  )
 
   organization_restricts_actions = local.manage_organization ? module.organization[0].restricts_actions : false
-
-  team_defaults = {
-    description  = null
-    privacy      = null
-    members      = null
-    maintainers  = null
-    repositories = null
-  }
 
   # GitHub treats logins as case-insensitive, but the provider reads team members
   # in lower case. Any other spelling would show up as a change in every plan.
@@ -58,27 +54,20 @@ locals {
     for login, role in local.organization_settings.members : lower(login) => role
   }
 
-  # merge() ignores null and, unlike coalesce(), accepts teams with different keys.
-  team_settings = {
-    for name, settings in merge({}, local.organization_settings.teams) :
-    name => merge(local.team_defaults, settings)
-  }
-
   teams = {
-    for name, settings in local.team_settings :
-    name => merge(settings, {
-      members      = [for login in coalesce(settings.members, []) : lower(login)]
-      maintainers  = [for login in coalesce(settings.maintainers, []) : lower(login)]
-      repositories = merge({}, settings.repositories)
+    for name, team in local.organization_settings.teams :
+    name => merge(team, {
+      members     = [for login in team.members : lower(login)]
+      maintainers = [for login in team.maintainers : lower(login)]
     })
   }
 
-  # Rejected below.
+  # convert() drops these without an error. Rejected below.
   unknown_organization_settings = concat(
-    tolist(setsubtract(keys(local.organization_settings), keys(local.organization_defaults))),
+    tolist(setsubtract(keys(merge({}, var.organization)), keys(local.organization_settings))),
     flatten([
-      for name, settings in local.team_settings : [
-        for key in setsubtract(keys(settings), keys(local.team_defaults)) : "teams.${name}.${key}"
+      for name, settings in merge({}, try(var.organization.teams, {})) : [
+        for key in setsubtract(keys(settings), keys(local.organization_settings.teams[name])) : "teams.${name}.${key}"
       ]
     ]),
   )
@@ -97,23 +86,23 @@ locals {
 data "github_rest_api" "organization" {
   count = local.manage_organization ? 1 : 0
 
-  endpoint = "orgs/${local.owner}"
+  endpoint = "orgs/${var.owner}"
 
   lifecycle {
     precondition {
       condition     = length(local.unknown_organization_settings) == 0
-      error_message = "Unknown settings in ${local.organization_path}: ${join(", ", local.unknown_organization_settings)}."
+      error_message = "Unknown settings in organization: ${join(", ", local.unknown_organization_settings)}."
     }
 
     postcondition {
       condition     = self.code == 200
-      error_message = "${local.organization_path} exists, but ${local.owner} is not an organization, or the token can't see it."
+      error_message = "organization is set, but ${var.owner} is not an organization, or the token can't see it."
     }
 
     # Only organization owners see the billing email.
     postcondition {
       condition     = self.code != 200 || can(jsondecode(self.body).billing_email)
-      error_message = "The token can't manage ${local.owner}. It must belong to an organization owner and have the admin:org scope."
+      error_message = "The token can't manage ${var.owner}. It must belong to an organization owner and have the admin:org scope."
     }
   }
 }
@@ -144,14 +133,14 @@ data "github_rest_api" "more_members" {
 data "github_rest_api" "team" {
   for_each = local.team_slugs
 
-  endpoint = "orgs/${local.owner}/teams/${each.value}"
+  endpoint = "orgs/${var.owner}/teams/${each.value}"
 }
 
 # Code 204 if the team has access to the repository.
 data "github_rest_api" "team_repository" {
   for_each = local.team_repositories
 
-  endpoint = "orgs/${local.owner}/teams/${local.team_slugs[each.value.team]}/repos/${local.owner}/${each.value.repository}"
+  endpoint = "orgs/${var.owner}/teams/${local.team_slugs[each.value.team]}/repos/${var.owner}/${each.value.repository}"
 }
 
 locals {
@@ -198,7 +187,7 @@ import {
 import {
   for_each = toset([for login in keys(coalesce(local.organization_members, {})) : login if contains(keys(local.existing_members), login)])
   to       = module.organization[0].github_membership.this[each.key]
-  id       = "${local.owner}:${each.key}"
+  id       = "${var.owner}:${each.key}"
 }
 
 import {
