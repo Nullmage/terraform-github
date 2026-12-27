@@ -188,6 +188,26 @@ run "reject_unknown_defaults" {
   expect_failures = [data.github_repository.existing["my-repo"], data.github_rest_api.organization[0]]
 }
 
+# A missing default is a type error, which expect_failures can't catch. So this checks
+# what causes that error: a setting with a default must not be optional in the type.
+run "defaults_are_required" {
+  command = plan
+
+  variables {
+    repositories = { my-repo = { visibility = "public" } }
+  }
+
+  assert {
+    condition     = alltrue([for name in keys(var.repository_defaults) : !can(regex("(?m)^\\s*${name}\\s*=\\s*optional\\(", file("config.tf")))])
+    error_message = "A setting in repository_defaults must not be optional() in config.tf, or leaving it out of defaults.auto.tfvars goes unnoticed."
+  }
+
+  assert {
+    condition     = alltrue([for name in keys(var.organization_defaults) : !can(regex("(?m)^\\s*${name}\\s*=\\s*optional\\(", file("organization.tf")))])
+    error_message = "A setting in organization_defaults must not be optional() in organization.tf, or leaving it out of defaults.auto.tfvars goes unnoticed."
+  }
+}
+
 run "reject_visibility_in_defaults" {
   command = plan
 
