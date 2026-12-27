@@ -39,8 +39,8 @@ variable "repository_defaults" {
   nullable    = false
 
   validation {
-    condition     = length(setintersection(keys(var.repository_defaults), ["visibility", "existing_ruleset_id"])) == 0
-    error_message = "repository_defaults can't contain visibility or existing_ruleset_id. Set them for each repository."
+    condition     = length(setintersection(keys(var.repository_defaults), local.per_repository_settings)) == 0
+    error_message = "repository_defaults can't contain ${join(" or ", local.per_repository_settings)}. Set them for each repository."
   }
 }
 
@@ -50,8 +50,8 @@ variable "private_repository_defaults" {
   nullable    = false
 
   validation {
-    condition     = length(setintersection(keys(var.private_repository_defaults), ["visibility", "existing_ruleset_id"])) == 0
-    error_message = "private_repository_defaults can't contain visibility or existing_ruleset_id. Set them for each repository."
+    condition     = length(setintersection(keys(var.private_repository_defaults), local.per_repository_settings)) == 0
+    error_message = "private_repository_defaults can't contain ${join(" or ", local.per_repository_settings)}. Set them for each repository."
   }
 }
 
@@ -61,8 +61,8 @@ variable "free_private_repository_defaults" {
   nullable    = false
 
   validation {
-    condition     = length(setintersection(keys(var.free_private_repository_defaults), ["visibility", "existing_ruleset_id"])) == 0
-    error_message = "free_private_repository_defaults can't contain visibility or existing_ruleset_id. Set them for each repository."
+    condition     = length(setintersection(keys(var.free_private_repository_defaults), local.per_repository_settings)) == 0
+    error_message = "free_private_repository_defaults can't contain ${join(" or ", local.per_repository_settings)}. Set them for each repository."
   }
 }
 
@@ -100,8 +100,8 @@ variable "repository_overrides" {
   nullable    = false
 
   validation {
-    condition     = length(setintersection(keys(var.repository_overrides), ["visibility", "existing_ruleset_id"])) == 0
-    error_message = "repository_overrides can't contain visibility or existing_ruleset_id. Set them for each repository."
+    condition     = length(setintersection(keys(var.repository_overrides), local.per_repository_settings)) == 0
+    error_message = "repository_overrides can't contain ${join(" or ", local.per_repository_settings)}. Set them for each repository."
   }
 }
 
@@ -119,4 +119,7 @@ variable "workspace" {
 
 locals {
   workspace = coalesce(var.workspace, terraform.workspace)
+
+  # Settings that repositories can't share. Rejected in the variables above that would.
+  per_repository_settings = ["visibility", "existing_ruleset_id"]
 }

@@ -5,7 +5,7 @@ locals {
   # merge() ignores null.
   merged_organization_settings = merge(
     var.organization_defaults,
-    { for key, value in var.free_organization_defaults : key => value if var.subscription == "free" },
+    var.subscription == "free" ? var.free_organization_defaults : null,
     var.organization,
   )
 
