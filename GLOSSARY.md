@@ -45,3 +45,8 @@ A setting applied to every managed repository and **organization**, including on
 that is **adopted**, unless its settings opt out. Some don't apply to private
 repositories or on GitHub Free, which don't have the feature.
 _Avoid_: Baseline, best practice
+
+**Risk level**:
+How carefully a pull request to this repository must be checked: green, yellow or red. A
+green one can merge by itself.
+_Avoid_: Severity, priority
