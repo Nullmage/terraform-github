@@ -3,7 +3,7 @@
 
 mock_provider "github" {}
 
-# From defaults.auto.tfvars.
+# From defaults.environment.auto.tfvars.
 variable "environment_defaults" {
   type = any
 }

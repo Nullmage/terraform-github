@@ -13,7 +13,9 @@ crash.*.log
 *.tfvars
 *.tfvars.json
 # The hardened defaults belong to this project.
-!/defaults.auto.tfvars
+!/defaults.environment.auto.tfvars
+!/defaults.organization.auto.tfvars
+!/defaults.repository.auto.tfvars
 
 # CLI override files
 override.tf

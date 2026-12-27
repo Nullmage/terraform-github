@@ -1,15 +1,14 @@
-# The hardened defaults: what every repository and organization gets unless its own
+# The hardened defaults for repositories: what every repository gets unless its own
 # settings say otherwise. Terraform loads this file by itself.
 #
-# Don't edit it for one owner. Override a setting in owners/<owner>.tfvars instead,
-# in repository_overrides, a repository or organization (see README).
+# Don't edit it for one owner. Override a setting in owners/<owner>.tfvars instead, in
+# repository_overrides or a repository (see README).
 #
-# Every setting is described in the module's variables.tf. The commented ones have no
-# default.
+# Every setting is described in modules/repository/variables.tf. The commented ones have
+# no default.
 #
-# repository_defaults, environment_defaults and organization_defaults list every setting.
-# The other blocks are exceptions, for what GitHub doesn't offer for private repositories or on
-# GitHub Free.
+# repository_defaults lists every setting. The other blocks are exceptions, for what
+# GitHub doesn't offer for private repositories or on GitHub Free.
 
 repository_defaults = {
   # visibility: must be set for each repository, so that adopting one never changes
@@ -77,7 +76,7 @@ repository_defaults = {
   fork_pr_approval_policy      = "all_external_contributors" # fork PRs need approval to run workflows
   require_actions_lockfile     = false                       # true once the repository has a lockfile
 
-  # --- Deployment environments: each one gets environment_defaults below ----------
+  # --- Deployment environments: their defaults are in defaults.environment.auto.tfvars ---
   environments = {}
 
   # --- Terraform only ------------------------------------------------------------
@@ -100,75 +99,4 @@ free_private_repository_defaults = {
   protect_release_tags   = false
   allow_auto_merge       = false
   environments           = {}
-}
-
-# Every environment in environments, see modules/environment/variables.tf.
-environment_defaults = {
-  # --- Which branches and tags may deploy ----------------------------------------
-  restrict_deployment_refs   = true # off lets every branch deploy, and use the secrets
-  deployment_branch_patterns = ["~DEFAULT_BRANCH"]
-  deployment_tag_patterns    = [] # ["v*"] to deploy from release tags
-
-  # --- Approval: one reviewer is enough, at most 6 -------------------------------
-  reviewer_users      = []
-  reviewer_teams      = []    # organizations only
-  prevent_self_review = false # true with 2+ maintainers: nobody approves a deployment they started
-
-  # --- Other ---------------------------------------------------------------------
-  can_admins_bypass = false
-  wait_timer        = 0  # minutes
-  variables         = {} # not for secrets
-}
-
-# Private and internal repositories on every plan but Enterprise. The plan fails if one of
-# these is changed there.
-private_environment_defaults = {
-  reviewer_users      = []
-  reviewer_teams      = []
-  prevent_self_review = false
-  can_admins_bypass   = true
-  wait_timer          = 0
-}
-
-organization_defaults = {
-  # default_repository_permission: must be set for each organization, because lowering
-  # it can remove members' access.
-
-  # --- Descriptive settings: unset keeps what GitHub has -------------------------
-  # billing_email, name, description, company, blog, email, location, twitter_username
-
-  # --- Members and teams: unset manages nobody -----------------------------------
-  # members, teams
-
-  # --- Member privileges ---------------------------------------------------------
-  members_can_create_public_repositories   = false
-  members_can_create_private_repositories  = false # true without public ones needs GitHub Enterprise Cloud
-  members_can_create_internal_repositories = false # GitHub Enterprise only
-  members_can_create_public_pages          = false
-  members_can_create_private_pages         = false
-  members_can_fork_private_repositories    = false
-  has_organization_projects                = true
-  has_repository_projects                  = true
-  web_commit_signoff_required              = false # true for projects that use the DCO
-  deploy_keys_enabled                      = false # turning them off also disables the existing ones
-
-  # --- GitHub Actions: always SHA pinning and a read-only workflow token ---------
-  restrict_actions_to_verified = true # only actions by GitHub, verified creators and the list below
-  allowed_actions_patterns     = []
-  fork_pr_approval_policy      = "all_external_contributors" # fork PRs need approval to run workflows
-
-  # --- Rulesets for every repository, also those not managed here ----------------
-  # existing_ruleset_id: set it if there already is a default-branch ruleset.
-  protect_default_branches = true # no deletion or force push, and changes by PR only
-  protect_release_tags     = true # no deleting or moving
-  release_tag_patterns     = ["refs/tags/v*"]
-
-  # --- Security ------------------------------------------------------------------
-  enable_private_secret_scanning = false # uses paid GitHub Advanced Security licences
-}
-
-# Organizations on GitHub Free, which has no organization rulesets.
-free_organization_defaults = {
-  protect_default_branches = false
-  protect_release_tags     = false
 }

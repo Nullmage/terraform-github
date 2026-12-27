@@ -48,8 +48,9 @@ terraform plan -var-file="owners/my-org.tfvars"
 terraform apply -var-file="owners/my-org.tfvars"
 ```
 
-[defaults.auto.tfvars](../defaults.auto.tfvars) shows what an organization gets if you
-set nothing but `default_repository_permission`; your file only needs what differs.
+[defaults.organization.auto.tfvars](../defaults.organization.auto.tfvars) shows what an
+organization gets if you set nothing but `default_repository_permission`; your file only needs
+what differs.
 [modules/organization/variables.tf](../modules/organization/variables.tf) describes
 the settings. In addition, `existing_ruleset_id` adopts an existing default-branch
 ruleset instead of adding a second one.

@@ -40,7 +40,7 @@ override_data {
   values = { body = jsonencode([{ login = "alice" }, { login = "carol" }]) }
 }
 
-# From defaults.auto.tfvars.
+# From the defaults.*.auto.tfvars files.
 variable "repository_defaults" {
   type = any
 }
@@ -228,17 +228,17 @@ run "defaults_are_required" {
 
   assert {
     condition     = alltrue([for name in keys(var.repository_defaults) : !can(regex("(?m)^\\s*${name}\\s*=\\s*optional\\(", file("config.tf")))])
-    error_message = "A setting in repository_defaults must not be optional() in config.tf, or leaving it out of defaults.auto.tfvars goes unnoticed."
+    error_message = "A setting in repository_defaults must not be optional() in config.tf, or leaving it out of defaults.repository.auto.tfvars goes unnoticed."
   }
 
   assert {
     condition     = alltrue([for name in keys(var.environment_defaults) : !can(regex("(?m)^\\s*${name}\\s*=\\s*optional\\(", file("config.tf")))])
-    error_message = "A setting in environment_defaults must not be optional() in config.tf, or leaving it out of defaults.auto.tfvars goes unnoticed."
+    error_message = "A setting in environment_defaults must not be optional() in config.tf, or leaving it out of defaults.environment.auto.tfvars goes unnoticed."
   }
 
   assert {
     condition     = alltrue([for name in keys(var.organization_defaults) : !can(regex("(?m)^\\s*${name}\\s*=\\s*optional\\(", file("organization.tf")))])
-    error_message = "A setting in organization_defaults must not be optional() in organization.tf, or leaving it out of defaults.auto.tfvars goes unnoticed."
+    error_message = "A setting in organization_defaults must not be optional() in organization.tf, or leaving it out of defaults.organization.auto.tfvars goes unnoticed."
   }
 }
 

@@ -5,8 +5,10 @@ repositories. It can either **create** a new repository or **adopt** an existing
 Terraform looks the repository up, and if it exists it is adopted, otherwise it
 is created.
 
-The defaults follow current [best practices](#best-practices) and are all in one
-file, [defaults.auto.tfvars](defaults.auto.tfvars). A repository opts out of a
+The defaults follow current [best practices](#best-practices) and are in three files, for
+[repositories](defaults.repository.auto.tfvars),
+[deployment environments](defaults.environment.auto.tfvars) and
+[organizations](defaults.organization.auto.tfvars). A repository opts out of a
 setting in its own configuration.
 
 Optionally, it also manages an organization: settings, members, teams and more. See
@@ -36,7 +38,9 @@ $env:GITHUB_TOKEN = gh auth token     # bash: export GITHUB_TOKEN="$(gh auth tok
 | Path | Contents |
 |---|---|
 | `*.tf` | Root module: checks the configuration, adopts what already exists and calls the modules |
-| [`defaults.auto.tfvars`](defaults.auto.tfvars) | The hardened defaults for repositories and organizations. Terraform loads it by itself |
+| [`defaults.repository.auto.tfvars`](defaults.repository.auto.tfvars) | The hardened defaults for repositories. Terraform loads this file and the next two by itself |
+| [`defaults.environment.auto.tfvars`](defaults.environment.auto.tfvars) | The hardened defaults for [deployment environments](#deployment-environments) |
+| [`defaults.organization.auto.tfvars`](defaults.organization.auto.tfvars) | The hardened defaults for organizations |
 | [`modules/repository`](modules/repository) | Everything that is managed for one repository |
 | [`modules/environment`](modules/environment) | Everything that is managed for one [deployment environment](#deployment-environments) (optional) |
 | [`modules/organization`](modules/organization) | Everything that is managed for an organization (optional) |
@@ -69,8 +73,8 @@ repositories.
 Each file must also state the owner's GitHub plan in `subscription`, because the defaults
 [depend on it](#github-plans).
 
-[defaults.auto.tfvars](defaults.auto.tfvars) shows what a repository gets if you set
-nothing but its `visibility`. Your file only needs what differs.
+[defaults.repository.auto.tfvars](defaults.repository.auto.tfvars) shows what a
+repository gets if you set nothing but its `visibility`. Your file only needs what differs.
 [modules/repository/variables.tf](modules/repository/variables.tf) describes the
 settings, except `existing_ruleset_id` (see below) and
 [`environments`](#deployment-environments). The plan also fails on an unknown setting. Two mistakes are harder to spot:
@@ -130,8 +134,8 @@ repositories = {
 ```
 
 - A repository's own setting wins, then `repository_overrides`, then the defaults in
-  [defaults.auto.tfvars](defaults.auto.tfvars): the exceptions for private repositories
-  and GitHub Free, then `repository_defaults`.
+  [defaults.repository.auto.tfvars](defaults.repository.auto.tfvars): the exceptions for
+  private repositories and GitHub Free, then `repository_defaults`.
 - `repository_overrides` also applies to private repositories. Set what only works for
   public ones in the repository itself.
 - Values are replaced as a whole. A repository that sets `allowed_actions_patterns`
@@ -140,10 +144,10 @@ repositories = {
   licence) and `required_status_checks_integration_id` (any app). For most other
   settings, it fails the plan.
 - `visibility` and `existing_ruleset_id` must be set for each repository.
-- Don't set `repository_defaults`, or any other variable in `defaults.auto.tfvars`, in an
-  owner's file. It would replace the whole list.
+- Don't set `repository_defaults`, or any other variable in the `defaults.*.auto.tfvars`
+  files, in an owner's file. It would replace the whole list.
 
-Changing `defaults.auto.tfvars` changes the defaults for every owner.
+Changing a `defaults.*.auto.tfvars` file changes the defaults for every owner.
 
 ### Adopt an existing repository
 
@@ -224,8 +228,8 @@ repositories = {
 ```
 
 By default, only the default branch can deploy, and admins can't bypass the rules.
-`environment_defaults` in [defaults.auto.tfvars](defaults.auto.tfvars) lists every setting
-and [modules/environment/variables.tf](modules/environment/variables.tf) describes them.
+[defaults.environment.auto.tfvars](defaults.environment.auto.tfvars) lists every setting and
+[modules/environment/variables.tf](modules/environment/variables.tf) describes them.
 
 > [!WARNING]
 > Removing or renaming an environment **deletes it on GitHub, with its secrets**. So does
@@ -378,8 +382,8 @@ every managed repository and never deletes it. It does delete the managed
 
 ## Best practices
 
-[defaults.auto.tfvars](defaults.auto.tfvars) has the value of every setting. This is
-why the most important ones are what they are.
+[defaults.repository.auto.tfvars](defaults.repository.auto.tfvars) has the value of every
+setting. This is why the most important ones are what they are.
 
 ### On by default
 

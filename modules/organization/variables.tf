@@ -1,5 +1,5 @@
-# The hardened defaults are in defaults.auto.tfvars. Settings without a default here must
-# be passed, so that none is left out of that file by accident. A default of null means
+# The hardened defaults are in defaults.organization.auto.tfvars. Settings without a default
+# here must be passed, so that none is left out of that file by accident. A default of null means
 # unset, which has a meaning of its own.
 
 ###############################################################################

@@ -40,8 +40,9 @@ locals {
   }
 
   # Every setting a repository may have. A new setting must also be passed to the
-  # module in main.tf, and added to defaults.auto.tfvars. It is only optional here if
-  # it has no default there.
+  # module in main.tf, and added to defaults.repository.auto.tfvars, or for an
+  # environment to defaults.environment.auto.tfvars. It is only optional here if it has no
+  # default there.
   repositories = {
     for name, settings in local.merged_repository_settings : name => convert(
       settings,
