@@ -12,6 +12,10 @@ variable "organization_defaults" {
   type = any
 }
 
+variable "free_organization_defaults" {
+  type = any
+}
+
 variables {
   default_repository_permission = "none"
   existing = {
@@ -30,6 +34,7 @@ variables {
   members_can_create_public_pages          = var.organization_defaults.members_can_create_public_pages
   members_can_create_private_pages         = var.organization_defaults.members_can_create_private_pages
   members_can_fork_private_repositories    = var.organization_defaults.members_can_fork_private_repositories
+  deploy_keys_enabled                      = var.organization_defaults.deploy_keys_enabled
   has_organization_projects                = var.organization_defaults.has_organization_projects
   has_repository_projects                  = var.organization_defaults.has_repository_projects
   web_commit_signoff_required              = var.organization_defaults.web_commit_signoff_required
@@ -37,8 +42,8 @@ variables {
   allowed_actions_patterns                 = var.organization_defaults.allowed_actions_patterns
   fork_pr_approval_policy                  = var.organization_defaults.fork_pr_approval_policy
   enable_private_secret_scanning           = var.organization_defaults.enable_private_secret_scanning
-  protect_default_branches                 = var.organization_defaults.protect_default_branches
-  protect_release_tags                     = var.organization_defaults.protect_release_tags
+  protect_default_branches                 = var.free_organization_defaults.protect_default_branches
+  protect_release_tags                     = var.free_organization_defaults.protect_release_tags
   release_tag_patterns                     = var.organization_defaults.release_tag_patterns
 }
 
@@ -61,7 +66,12 @@ run "secure_defaults" {
 
   assert {
     condition     = length(github_organization_ruleset.default_branches) == 0 && length(github_membership.this) == 0 && length(github_team.this) == 0
-    error_message = "Rulesets, members and teams are opt-in."
+    error_message = "On GitHub Free there are no rulesets. Members and teams are opt-in."
+  }
+
+  assert {
+    condition     = terraform_data.deploy_keys.triggers_replace[1] == false
+    error_message = "Deploy keys are off by default."
   }
 
   assert {
@@ -159,6 +169,39 @@ run "reject_rulesets_on_free" {
   }
 
   expect_failures = [github_organization_ruleset.default_branches, github_organization_ruleset.release_tags]
+}
+
+run "rulesets_on_team" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    existing                 = merge(var.existing, { plan = { name = "team" } })
+    protect_default_branches = var.organization_defaults.protect_default_branches
+    protect_release_tags     = var.organization_defaults.protect_release_tags
+  }
+
+  assert {
+    condition     = length(github_organization_ruleset.default_branches) == 1 && length(github_organization_ruleset.release_tags) == 1
+    error_message = "Paid plans get the rulesets by default."
+  }
+}
+
+run "warn_before_disabling_deploy_keys" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    existing = merge(var.existing, { deploy_keys_enabled_for_repositories = true })
+  }
+
+  expect_failures = [check.deploy_keys_in_use]
 }
 
 run "reject_members_without_admin" {

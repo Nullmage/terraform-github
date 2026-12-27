@@ -106,6 +106,12 @@ variable "has_discussions" {
 # Branch ruleset
 ###############################################################################
 
+variable "protect_default_branch" {
+  description = "Add a ruleset that blocks deleting and force-pushing the default branch and requires a pull request. Without it, the settings for approvals, commits, status checks and code scanning results do nothing. Private repositories need GitHub Pro, Team or Enterprise."
+  type        = bool
+  nullable    = false
+}
+
 variable "required_status_checks" {
   description = "Status check contexts that must pass before merging to the default branch. For GitHub Actions, that is the name of the job. Empty list disables the rule."
   type        = list(string)

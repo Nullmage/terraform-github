@@ -3,7 +3,11 @@ locals {
   manage_organization = var.organization != null
 
   # merge() ignores null.
-  merged_organization_settings = merge(var.organization_defaults, var.organization)
+  merged_organization_settings = merge(
+    var.organization_defaults,
+    { for key, value in var.free_organization_defaults : key => value if var.subscription == "free" },
+    var.organization,
+  )
 
   # Every setting an organization may have. A new setting must also be passed to the
   # module below, and added to defaults.auto.tfvars. It is only optional here if it has
@@ -27,6 +31,7 @@ locals {
       members_can_create_public_pages          = bool
       members_can_create_private_pages         = bool
       members_can_fork_private_repositories    = bool
+      deploy_keys_enabled                      = bool
       has_organization_projects                = bool
       has_repository_projects                  = bool
       web_commit_signoff_required              = bool
@@ -93,7 +98,7 @@ data "github_rest_api" "organization" {
   lifecycle {
     precondition {
       condition     = length(local.unknown_organization_settings) == 0
-      error_message = "Unknown settings in organization or organization_defaults: ${join(", ", local.unknown_organization_settings)}."
+      error_message = "Unknown settings in organization or the defaults: ${join(", ", local.unknown_organization_settings)}."
     }
 
     postcondition {
@@ -157,6 +162,14 @@ locals {
 
   existing_teams = {
     for name, response in data.github_rest_api.team : name => jsondecode(response.body) if response.code == 200
+  }
+}
+
+# A warning, not an error: nothing breaks, but the defaults may not be the right ones.
+check "subscription_is_current" {
+  assert {
+    condition     = try(local.existing_organization.plan.name, var.subscription) == var.subscription
+    error_message = "subscription is ${coalesce(var.subscription, "unset")}, but according to GitHub ${var.owner} has the plan ${try(local.existing_organization.plan.name, "unknown")}. Correct subscription in the owner's file."
   }
 }
 
@@ -240,6 +253,7 @@ module "organization" {
   members_can_create_public_pages          = local.organization_settings.members_can_create_public_pages
   members_can_create_private_pages         = local.organization_settings.members_can_create_private_pages
   members_can_fork_private_repositories    = local.organization_settings.members_can_fork_private_repositories
+  deploy_keys_enabled                      = local.organization_settings.deploy_keys_enabled
   has_organization_projects                = local.organization_settings.has_organization_projects
   has_repository_projects                  = local.organization_settings.has_repository_projects
   web_commit_signoff_required              = local.organization_settings.web_commit_signoff_required

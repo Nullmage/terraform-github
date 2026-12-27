@@ -6,6 +6,10 @@
 # GitHub user or organization. Must be the name of the workspace.
 owner = "my-user-or-org"
 
+# Its GitHub plan: free, pro (personal accounts only), team or enterprise. Decides which
+# defaults apply (see README, GitHub plans).
+subscription = ""
+
 # --- Repositories --------------------------------------------------------------
 # All settings: modules/repository/variables.tf. An existing repository is adopted
 # (imported); a missing one is created. Removing or renaming one ARCHIVES it on
@@ -43,6 +47,11 @@ repositories = {
     # allowed_actions_patterns = ["my-org/my-action@*"]
     # Languages CodeQL analyses, next to the workflows:
     # codeql_languages = ["actions", "python"]
+
+    # --- Private, with paid add-ons (off by default for private repositories) ---
+    # enable_secret_scanning        = true # GitHub Secret Protection
+    # enable_codeql_default_setup   = true # GitHub Code Security
+    # require_code_scanning_results = true # GitHub Code Security
 
     # --- Opt out of a default ---
     # No workflows in the repository yet:
@@ -94,12 +103,16 @@ repositories = {
 #   # --- Opt out of a default ---
 #   # members_can_create_public_repositories  = true
 #   # members_can_create_private_repositories = true
+#   # Something still uses deploy keys:
+#   # deploy_keys_enabled = true
 #   # Third-party actions your workflows use:
 #   # allowed_actions_patterns = ["my-org/my-action@*"]
 #
-#   # --- Paid plans (off by default) ---
-#   # protect_default_branches       = true     # GitHub Team or Enterprise
-#   # existing_ruleset_id            = 12345678 # adopt a ruleset instead of adding a second one
-#   # protect_release_tags           = true     # GitHub Team or Enterprise
-#   # enable_private_secret_scanning = true     # uses paid GitHub Advanced Security licences
+#   # --- GitHub Team and Enterprise: rulesets for every repository (on by default) ---
+#   # existing_ruleset_id      = 12345678 # adopt a ruleset instead of adding a second one
+#   # protect_default_branches = false
+#   # protect_release_tags     = false
+#
+#   # --- Paid add-on (off by default) ---
+#   # enable_private_secret_scanning = true # uses paid GitHub Advanced Security licences
 # }

@@ -6,6 +6,9 @@
 #
 # Every setting is described in the module's variables.tf. The commented ones have no
 # default.
+#
+# repository_defaults and organization_defaults list every setting. The other blocks are
+# exceptions, for what GitHub doesn't offer for private repositories or on GitHub Free.
 
 repository_defaults = {
   # visibility: must be set for each repository, so that adopting one never changes
@@ -29,8 +32,9 @@ repository_defaults = {
   allow_auto_merge    = true # merges as soon as the required checks pass
   allow_update_branch = true # suggests updating a branch that is behind
 
-  # --- Default branch: always no deletion or force push, and changes by PR only --
+  # --- Default branch: no deletion or force push, and changes by PR only ---------
   # existing_ruleset_id: set it for a repository that already has a branch ruleset.
+  protect_default_branch            = true  # without it, the settings below do nothing
   required_approving_review_count   = 0     # 1 with 2+ maintainers; you can't approve your own PR
   dismiss_stale_reviews_on_push     = true  # an approval covers the code that is merged
   required_review_thread_resolution = true  # no open feedback is merged by accident
@@ -69,6 +73,23 @@ repository_defaults = {
   archive_on_destroy = true # never delete a repository
 }
 
+# Private and internal repositories, on every plan: these are paid add-ons, or for
+# public repositories only.
+private_repository_defaults = {
+  enable_secret_scanning                 = false # needs GitHub Secret Protection
+  enable_codeql_default_setup            = false # needs GitHub Code Security
+  require_code_scanning_results          = false # needs GitHub Code Security
+  enable_private_vulnerability_reporting = false # public repositories only
+}
+
+# Private repositories on GitHub Free, in addition. The plan fails if one of these is
+# turned on there.
+free_private_repository_defaults = {
+  protect_default_branch = false
+  protect_release_tags   = false
+  allow_auto_merge       = false
+}
+
 organization_defaults = {
   # default_repository_permission: must be set for each organization, because lowering
   # it can remove members' access.
@@ -89,16 +110,25 @@ organization_defaults = {
   has_organization_projects                = true
   has_repository_projects                  = true
   web_commit_signoff_required              = false # true for projects that use the DCO
+  deploy_keys_enabled                      = false # turning them off also disables the existing ones
 
   # --- GitHub Actions: always SHA pinning and a read-only workflow token ---------
   restrict_actions_to_verified = true # only actions by GitHub, verified creators and the list below
   allowed_actions_patterns     = []
   fork_pr_approval_policy      = "all_external_contributors" # fork PRs need approval to run workflows
 
-  # --- Paid: off, because they need GitHub Team or Enterprise --------------------
+  # --- Rulesets for every repository, also those not managed here ----------------
   # existing_ruleset_id: set it if there already is a default-branch ruleset.
+  protect_default_branches = true # no deletion or force push, and changes by PR only
+  protect_release_tags     = true # no deleting or moving
+  release_tag_patterns     = ["refs/tags/v*"]
+
+  # --- Security ------------------------------------------------------------------
   enable_private_secret_scanning = false # uses paid GitHub Advanced Security licences
-  protect_default_branches       = false # covers every repository, also those not managed here
-  protect_release_tags           = false # covers every repository, also those not managed here
-  release_tag_patterns           = ["refs/tags/v*"]
+}
+
+# Organizations on GitHub Free, which has no organization rulesets.
+free_organization_defaults = {
+  protect_default_branches = false
+  protect_release_tags     = false
 }

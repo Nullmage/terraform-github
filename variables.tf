@@ -13,6 +13,23 @@ variable "owner" {
   }
 }
 
+variable "subscription" {
+  description = "GitHub plan of the owner: free, pro (personal accounts only), team or enterprise. Decides which defaults apply."
+  type        = string
+  # Only so that leaving it out gives the error below instead of a prompt.
+  default = null
+
+  validation {
+    condition     = contains(["free", "pro", "team", "enterprise"], coalesce(var.subscription, "unset"))
+    error_message = "subscription must be set to the owner's GitHub plan: free, pro, team or enterprise. It is shown on GitHub under Settings > Billing and licensing."
+  }
+
+  validation {
+    condition     = var.subscription != "pro" || var.organization == null
+    error_message = "subscription is pro, but only personal accounts can have GitHub Pro. An organization has free, team or enterprise."
+  }
+}
+
 # The variables below are any, because Terraform silently drops misspelled settings
 # from a variable with an object type. config.tf and organization.tf set the types.
 
@@ -27,8 +44,36 @@ variable "repository_defaults" {
   }
 }
 
+variable "private_repository_defaults" {
+  description = "Exceptions to var.repository_defaults for private and internal repositories. Set in defaults.auto.tfvars."
+  type        = any
+  nullable    = false
+
+  validation {
+    condition     = length(setintersection(keys(var.private_repository_defaults), ["visibility", "existing_ruleset_id"])) == 0
+    error_message = "private_repository_defaults can't contain visibility or existing_ruleset_id. Set them for each repository."
+  }
+}
+
+variable "free_private_repository_defaults" {
+  description = "Exceptions to var.repository_defaults for private repositories on GitHub Free, which doesn't offer these settings there. Set in defaults.auto.tfvars."
+  type        = any
+  nullable    = false
+
+  validation {
+    condition     = length(setintersection(keys(var.free_private_repository_defaults), ["visibility", "existing_ruleset_id"])) == 0
+    error_message = "free_private_repository_defaults can't contain visibility or existing_ruleset_id. Set them for each repository."
+  }
+}
+
 variable "organization_defaults" {
   description = "Settings for the organization, unless var.organization sets them. Set in defaults.auto.tfvars."
+  type        = any
+  nullable    = false
+}
+
+variable "free_organization_defaults" {
+  description = "Exceptions to var.organization_defaults for organizations on GitHub Free. Set in defaults.auto.tfvars."
   type        = any
   nullable    = false
 }

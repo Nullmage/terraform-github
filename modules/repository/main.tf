@@ -33,19 +33,23 @@ resource "github_repository" "this" {
   delete_branch_on_merge      = true
   web_commit_signoff_required = var.web_commit_signoff_required
 
-  security_and_analysis {
-    secret_scanning {
-      status = var.enable_secret_scanning ? "enabled" : "disabled"
-    }
-    secret_scanning_push_protection {
-      status = var.enable_secret_scanning ? "enabled" : "disabled"
-    }
-    # Only sent when set: GitHub doesn't report it where it isn't available,
-    # which would show up as a change in every plan.
-    dynamic "secret_scanning_non_provider_patterns" {
-      for_each = var.secret_scanning_non_provider_patterns[*]
-      content {
-        status = var.enable_secret_scanning && secret_scanning_non_provider_patterns.value ? "enabled" : "disabled"
+  # Left out where it is off and may not be available, see security.tf.
+  dynamic "security_and_analysis" {
+    for_each = local.public || var.enable_secret_scanning ? [1] : []
+    content {
+      secret_scanning {
+        status = var.enable_secret_scanning ? "enabled" : "disabled"
+      }
+      secret_scanning_push_protection {
+        status = var.enable_secret_scanning ? "enabled" : "disabled"
+      }
+      # Only sent when set: GitHub doesn't report it where it isn't available,
+      # which would show up as a change in every plan.
+      dynamic "secret_scanning_non_provider_patterns" {
+        for_each = var.secret_scanning_non_provider_patterns[*]
+        content {
+          status = var.enable_secret_scanning && secret_scanning_non_provider_patterns.value ? "enabled" : "disabled"
+        }
       }
     }
   }

@@ -8,6 +8,7 @@ file.
 - [Set up](#set-up)
 - [Adopt an organization](#adopt-an-organization)
 - [What is managed](#what-is-managed)
+- [Change on GitHub](#change-on-github)
 - [Members and teams](#members-and-teams)
 - [Stop managing an organization](#stop-managing-an-organization)
 - [Known gaps](#known-gaps)
@@ -27,7 +28,8 @@ An organization is an owner like any other, with its own file and workspace (see
 
 ```hcl
 # owners/my-org.tfvars
-owner = "my-org"
+owner       = "my-org"
+subscription = "free" # or team, enterprise
 
 organization = {
   default_repository_permission = "none"
@@ -69,6 +71,8 @@ and the workflow permissions. Read the in-place updates:
 - Actions is restricted to GitHub-owned, verified and listed actions, pinned to a
   full-length SHA, in **every** repository, including those not managed here. It is
   also turned on for all repositories if it was limited to selected ones.
+- On GitHub Team and Enterprise, new [rulesets](#rulesets) cover **every** repository.
+- [Deploy keys](#deploy-keys) are turned off, which disables the existing ones.
 - `web_commit_signoff_required` is turned off unless you set it.
 - The profile and billing email keep their current values unless you set them.
 
@@ -77,33 +81,54 @@ and the workflow permissions. Read the in-place updates:
 | Area | Setting | Resource |
 |---|---|---|
 | Member privileges | base permission (required, no default), creating repositories ✘ and Pages ✘, forking private repositories ✘ | `github_organization_settings` |
+| Deploy keys | ✘ | `terraform_data` + `gh api` |
 | Projects | organization ✔, repositories ✔ | `github_organization_settings` |
 | Actions | only GitHub-owned, verified and explicitly allowed actions, full-length SHA pinning required | `github_actions_organization_permissions` |
 | Workflow token | read-only, Actions can't approve PRs | `github_actions_organization_workflow_permissions` |
 | Fork pull requests | workflows need approval for all external contributors | `terraform_data` + `gh api` |
 | New public repositories | Dependabot alerts and security updates, secret scanning, push protection, private vulnerability reporting | `terraform_data` + `gh api` |
 | New private and internal repositories | Dependabot alerts and security updates; secret scanning is opt-in, because it turns on GitHub Advanced Security, which uses paid licences | `terraform_data` + `gh api` |
-| Rulesets (opt-in) | default branches: block deletion and force push, require PR; `v*` tags can't be deleted or moved | `github_organization_ruleset` |
+| Rulesets (GitHub Team and Enterprise) | default branches: block deletion and force push, require PR; `v*` tags can't be deleted or moved | `github_organization_ruleset` |
 | Members and teams (opt-in) | see below | `github_membership`, `github_team`, `github_team_members`, `github_team_repository` |
 
 The security settings are two code security configurations, `terraform-public` and
 `terraform-private`. They are the defaults for *new* repositories, aren't enforced
 and aren't attached to existing repositories.
 
-The rulesets need GitHub Team or Enterprise. The plan fails on GitHub Free. They
-cover every repository, including those not managed here, so they don't require
-status checks, CodeQL results or signed commits.
-
 Terraform warns when:
 
+- `subscription` isn't the organization's plan
+- the organization still allows deploy keys, and they are about to be turned off
 - the organization doesn't require two-factor authentication
 - members with admin access to a repository can delete it, or make it public
 - the organization has only one owner
 
-GitHub has no API to change the first two. Change them on GitHub, under Settings.
-
 Not managed: SSO, IP allow lists, webhooks, secrets, custom roles, runners, nested
 teams and team notification settings.
+
+### Rulesets
+
+With `subscription` set to `team` or `enterprise`, two rulesets are on by default. GitHub
+Free doesn't have them, so there they are off, and the plan fails if you turn them on.
+
+They cover every repository, including those not managed here, so they don't require
+status checks, CodeQL results or signed commits. Before the first apply:
+
+- Look for automation that pushes directly to a default branch, in any repository. It
+  will be blocked, because changes need a pull request.
+- If the organization already has a default-branch ruleset, set `existing_ruleset_id`
+  (`gh api orgs/MY-ORG/rulesets`). Otherwise a second one is created next to it.
+
+To opt out, set `protect_default_branches = false` or `protect_release_tags = false` in
+`organization`.
+
+### Deploy keys
+
+A deploy key gives access to one repository, doesn't expire and isn't tied to a person.
+GitHub turns them off for new organizations, and so do these defaults. This **disables
+every existing deploy key** in the organization. If something still uses one, set
+`deploy_keys_enabled = true` in `organization` until it has moved to, for example, a
+GitHub App.
 
 ### Actions policy and repositories
 
@@ -123,6 +148,19 @@ terraform state rm 'module.repositories["my-repo"].github_actions_repository_per
 
 To keep a policy per repository, set `restrict_actions_to_verified = false` in
 `organization`.
+
+## Change on GitHub
+
+Terraform can't change these. Check them once, in the organization's settings:
+
+- **Require two-factor authentication.** Members without it lose access until they turn it
+  on, so tell them first.
+- **Don't let repository admins delete or transfer repositories, or change their
+  visibility.**
+- **Restrict personal access tokens (classic).** GitHub allows them by default, and they
+  don't need to expire. Fine-grained tokens need an owner's approval by default; keep that.
+  Make sure that Terraform's own token isn't a classic one before you restrict them.
+- **Keep the restrictions on OAuth apps on**, which is the default.
 
 ## Members and teams
 
@@ -183,7 +221,7 @@ organization, also for its repositories.
 
 ## Known gaps
 
-1. Settings applied with `gh api` (fork pull request approval and the security
+1. Settings applied with `gh api` (fork pull request approval, deploy keys and the security
    configurations) are re-applied when their inputs change, but drift made in the
    UI is **not detected**. To re-apply, use `-replace`, for example
    `terraform apply -var-file="owners/my-org.tfvars" -replace='module.organization[0].terraform_data.fork_pr_approval'`.

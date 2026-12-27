@@ -23,6 +23,8 @@ variable "existing" {
     members_can_delete_repositories    = optional(bool)
     members_can_change_repo_visibility = optional(bool)
     plan                               = optional(object({ name = string }))
+
+    deploy_keys_enabled_for_repositories = optional(bool)
   })
 }
 
@@ -188,6 +190,12 @@ variable "members_can_create_private_pages" {
 
 variable "members_can_fork_private_repositories" {
   description = "Members can fork private repositories."
+  type        = bool
+  nullable    = false
+}
+
+variable "deploy_keys_enabled" {
+  description = "Repositories can have deploy keys (applied with the gh CLI). Turning this off also disables the existing deploy keys of every repository."
   type        = bool
   nullable    = false
 }

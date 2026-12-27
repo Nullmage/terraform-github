@@ -85,3 +85,23 @@ check "repositories_protected_from_their_admins" {
     error_message = "Members of ${local.login} with admin access to a repository can make it public. Turn that off under Settings > Member privileges."
   }
 }
+
+# Not supported by the provider; see the note in security.tf on how gh-applied
+# settings behave.
+resource "terraform_data" "deploy_keys" {
+  triggers_replace = [
+    var.existing.id,
+    var.deploy_keys_enabled,
+  ]
+
+  provisioner "local-exec" {
+    command = "gh api --method PATCH orgs/${local.login} -F deploy_keys_enabled_for_repositories=${var.deploy_keys_enabled} --silent"
+  }
+}
+
+check "deploy_keys_in_use" {
+  assert {
+    condition     = var.deploy_keys_enabled || var.existing.deploy_keys_enabled_for_repositories != true
+    error_message = "${local.login} allows deploy keys, but deploy_keys_enabled is false. Turning them off disables every existing deploy key. If something still uses one, set deploy_keys_enabled to true. If this plan doesn't turn them off, they were turned on again on GitHub: see Known gaps in docs/organizations.md."
+  }
+}

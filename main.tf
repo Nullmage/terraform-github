@@ -9,7 +9,17 @@ data "github_repository" "existing" {
     # Misspelled settings would otherwise be ignored.
     precondition {
       condition     = length(local.unknown_repository_settings[each.key]) == 0
-      error_message = "Unknown settings for ${each.key}, in repositories, repository_overrides or repository_defaults: ${join(", ", local.unknown_repository_settings[each.key])}."
+      error_message = "Unknown settings for ${each.key}, in repositories, repository_overrides or the defaults: ${join(", ", local.unknown_repository_settings[each.key])}."
+    }
+
+    precondition {
+      condition     = length(local.unavailable_repository_settings[each.key]) == 0
+      error_message = "${each.key}: GitHub Free doesn't offer these settings for private repositories: ${join(", ", local.unavailable_repository_settings[each.key])}. Remove them from the repository and from repository_overrides. If ${var.owner} has a paid plan, set subscription."
+    }
+
+    precondition {
+      condition     = local.repositories[each.key].existing_ruleset_id == null || local.repositories[each.key].protect_default_branch
+      error_message = "${each.key}: existing_ruleset_id needs protect_default_branch, which is off. Remove existing_ruleset_id, or turn protect_default_branch on."
     }
 
     # GitHub refuses these in an organization that restricts actions.
@@ -30,8 +40,8 @@ import {
 
 # Adopt an existing branch ruleset instead of creating a duplicate.
 import {
-  for_each = { for name, settings in local.repositories : name => settings.existing_ruleset_id if settings.existing_ruleset_id != null }
-  to       = module.repositories[each.key].github_repository_ruleset.protect_main
+  for_each = { for name, settings in local.repositories : name => settings.existing_ruleset_id if settings.existing_ruleset_id != null && settings.protect_default_branch }
+  to       = module.repositories[each.key].github_repository_ruleset.protect_main[0]
   id       = "${each.key}:${each.value}"
 }
 
@@ -54,6 +64,7 @@ module "repositories" {
   has_projects                           = each.value.has_projects
   has_wiki                               = each.value.has_wiki
   has_discussions                        = each.value.has_discussions
+  protect_default_branch                 = each.value.protect_default_branch
   required_status_checks                 = each.value.required_status_checks
   required_status_checks_integration_id  = each.value.required_status_checks_integration_id
   enable_secret_scanning                 = each.value.enable_secret_scanning

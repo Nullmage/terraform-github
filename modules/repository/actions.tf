@@ -30,7 +30,7 @@ resource "github_workflow_repository_permissions" "this" {
 
 # Applies to public repositories only.
 resource "terraform_data" "fork_pr_approval" {
-  count = var.visibility == "public" ? 1 : 0
+  count = local.public ? 1 : 0
 
   triggers_replace = [
     github_repository.this.repo_id,

@@ -24,6 +24,7 @@ variables {
   has_projects                           = var.repository_defaults.has_projects
   has_wiki                               = var.repository_defaults.has_wiki
   has_discussions                        = var.repository_defaults.has_discussions
+  protect_default_branch                 = var.repository_defaults.protect_default_branch
   required_status_checks                 = var.repository_defaults.required_status_checks
   required_status_checks_integration_id  = var.repository_defaults.required_status_checks_integration_id
   enable_secret_scanning                 = var.repository_defaults.enable_secret_scanning
@@ -135,12 +136,12 @@ run "generic_defaults" {
   }
 
   assert {
-    condition     = endswith(terraform_data.codeql_default_setup.triggers_replace[1], "query_suite=default -f languages[]=actions")
+    condition     = endswith(terraform_data.codeql_default_setup[0].triggers_replace[1], "query_suite=default -f languages[]=actions")
     error_message = "CodeQL must only analyse the workflows by default."
   }
 
   assert {
-    condition     = length(one(github_repository_ruleset.protect_main.rules).required_status_checks) == 0
+    condition     = length(one(github_repository_ruleset.protect_main[0].rules).required_status_checks) == 0
     error_message = "No status check may be required by default."
   }
 
@@ -162,12 +163,12 @@ run "required_status_checks" {
   }
 
   assert {
-    condition     = one(one(github_repository_ruleset.protect_main.rules).required_status_checks).strict_required_status_checks_policy
+    condition     = one(one(github_repository_ruleset.protect_main[0].rules).required_status_checks).strict_required_status_checks_policy
     error_message = "Required checks must run against the latest base branch."
   }
 
   assert {
-    condition     = one(one(one(github_repository_ruleset.protect_main.rules).required_status_checks).required_check).context == "test" && one(one(one(github_repository_ruleset.protect_main.rules).required_status_checks).required_check).integration_id == 15368
+    condition     = one(one(one(github_repository_ruleset.protect_main[0].rules).required_status_checks).required_check).context == "test" && one(one(one(github_repository_ruleset.protect_main[0].rules).required_status_checks).required_check).integration_id == 15368
     error_message = "The listed checks must be required, from GitHub Actions."
   }
 }
@@ -247,5 +248,53 @@ run "organization_restricts_actions" {
   assert {
     condition     = length(github_actions_repository_permissions.this) == 0 && github_workflow_repository_permissions.this.default_workflow_permissions == "read"
     error_message = "Only the allowed actions must be left to the organization."
+  }
+}
+
+run "unavailable_features_are_left_alone" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    protect_default_branch                 = false
+    protect_release_tags                   = false
+    enable_secret_scanning                 = false
+    enable_codeql_default_setup            = false
+    enable_private_vulnerability_reporting = false
+  }
+
+  assert {
+    condition     = length(github_repository_ruleset.protect_main) == 0 && length(github_repository_ruleset.release_tags) == 0 && output.default_branch_ruleset_id == null
+    error_message = "Rulesets must be optional, because GitHub Free refuses them for private repositories."
+  }
+
+  assert {
+    condition     = length(terraform_data.codeql_default_setup) == 0 && length(terraform_data.private_vulnerability_reporting) == 0
+    error_message = "A private repository must not turn off what GitHub may not offer."
+  }
+}
+
+run "public_repository_turns_features_off" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    existing                               = null
+    visibility                             = "public"
+    enable_secret_scanning                 = false
+    enable_codeql_default_setup            = false
+    require_code_scanning_results          = false
+    enable_private_vulnerability_reporting = false
+  }
+
+  assert {
+    condition     = one(one(github_repository.this.security_and_analysis).secret_scanning).status == "disabled" && terraform_data.codeql_default_setup[0].triggers_replace[1] == "-f state=not-configured" && length(terraform_data.private_vulnerability_reporting) == 1
+    error_message = "A public repository must turn off what is set to false."
   }
 }

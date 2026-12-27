@@ -9,6 +9,6 @@ output "html_url" {
 }
 
 output "default_branch_ruleset_id" {
-  description = "ID of the 'Protect main' ruleset."
-  value       = github_repository_ruleset.protect_main.ruleset_id
+  description = "ID of the 'Protect main' ruleset, or null if protect_default_branch is off."
+  value       = one(github_repository_ruleset.protect_main[*].ruleset_id)
 }

@@ -38,8 +38,21 @@ variable "organization_defaults" {
   type = any
 }
 
+variable "private_repository_defaults" {
+  type = any
+}
+
+variable "free_private_repository_defaults" {
+  type = any
+}
+
+variable "free_organization_defaults" {
+  type = any
+}
+
 variables {
-  owner = "my-org"
+  owner        = "my-org"
+  subscription = "free"
   # Whichever workspace is selected while testing.
   workspace = "my-org"
   # Whatever a local *.auto.tfvars contains.
@@ -52,6 +65,7 @@ run "load_repositories" {
   command = plan
 
   variables {
+    subscription = "pro" # GitHub Free has no rulesets for private repositories
     repositories = {
       adopted = {
         visibility          = "private"
@@ -81,7 +95,7 @@ run "load_repositories" {
   }
 
   override_resource {
-    target = module.repositories["adopted"].github_repository_ruleset.protect_main
+    target = module.repositories["adopted"].github_repository_ruleset.protect_main[0]
     values = { ruleset_id = 12345678 }
   }
 
@@ -492,4 +506,286 @@ run "reject_repository_actions_in_restricted_organization" {
   }
 
   expect_failures = [data.github_repository.existing["own-list"], data.github_rest_api.organization[0]]
+}
+
+run "reject_missing_subscription" {
+  command = plan
+
+  variables {
+    subscription = null
+    repositories = { my-repo = { visibility = "public" } }
+  }
+
+  expect_failures = [var.subscription]
+}
+
+run "reject_unknown_subscription" {
+  command = plan
+
+  variables {
+    subscription = "business"
+    repositories = { my-repo = { visibility = "public" } }
+  }
+
+  expect_failures = [var.subscription]
+}
+
+run "reject_pro_organization" {
+  command = plan
+
+  variables {
+    subscription = "pro"
+    organization = { default_repository_permission = "none" }
+    repositories = { my-repo = { visibility = "public" } }
+  }
+
+  expect_failures = [var.subscription]
+}
+
+run "defaults_on_free" {
+  command = plan
+
+  variables {
+    repositories = {
+      open     = { visibility = "public" }
+      closed   = { visibility = "private" }
+      internal = { visibility = "internal" }
+    }
+  }
+
+  assert {
+    condition     = alltrue([for name, value in var.repository_defaults : local.repositories["open"][name] == value if can(tobool(value))])
+    error_message = "A public repository gets the full defaults on every plan."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for repository in ["closed", "internal"] : [
+        for name in keys(merge(var.private_repository_defaults, var.free_private_repository_defaults)) : !local.repositories[repository][name]
+      ]
+    ]))
+    error_message = "On GitHub Free, a private repository gets no features that are for public repositories only."
+  }
+
+  assert {
+    condition     = local.repositories["closed"].dismiss_stale_reviews_on_push && local.repositories["closed"].restrict_actions_to_verified && local.repositories["closed"].enable_immutable_releases
+    error_message = "A private repository keeps the other defaults."
+  }
+
+  assert {
+    condition     = output.repositories["closed"].default_branch_ruleset_id == null
+    error_message = "On GitHub Free, a private repository gets no ruleset."
+  }
+}
+
+run "defaults_on_pro" {
+  command = plan
+
+  variables {
+    subscription = "pro"
+    repositories = {
+      open   = { visibility = "public" }
+      closed = { visibility = "private" }
+    }
+  }
+
+  assert {
+    condition     = alltrue([for name, value in var.repository_defaults : local.repositories["open"][name] == value if can(tobool(value))])
+    error_message = "A public repository gets the full defaults on every plan."
+  }
+
+  assert {
+    condition     = alltrue([for name in keys(var.free_private_repository_defaults) : local.repositories["closed"][name]])
+    error_message = "A paid plan has rulesets and auto-merge for private repositories."
+  }
+
+  assert {
+    condition     = alltrue([for name in keys(var.private_repository_defaults) : !local.repositories["closed"][name]])
+    error_message = "Paid add-ons are opt-in for private repositories."
+  }
+}
+
+run "defaults_on_team" {
+  command = plan
+
+  variables {
+    subscription = "team"
+    repositories = {
+      open   = { visibility = "public" }
+      closed = { visibility = "private" }
+    }
+  }
+
+  assert {
+    condition     = alltrue([for name, value in var.repository_defaults : local.repositories["open"][name] == value if can(tobool(value))])
+    error_message = "A public repository gets the full defaults on every plan."
+  }
+
+  assert {
+    condition     = alltrue([for name in keys(var.free_private_repository_defaults) : local.repositories["closed"][name]])
+    error_message = "A paid plan has rulesets and auto-merge for private repositories."
+  }
+
+  assert {
+    condition     = alltrue([for name in keys(var.private_repository_defaults) : !local.repositories["closed"][name]])
+    error_message = "Paid add-ons are opt-in for private repositories."
+  }
+}
+
+run "defaults_on_enterprise" {
+  command = plan
+
+  variables {
+    subscription = "enterprise"
+    repositories = {
+      open   = { visibility = "public" }
+      closed = { visibility = "private" }
+    }
+  }
+
+  assert {
+    condition     = alltrue([for name, value in var.repository_defaults : local.repositories["open"][name] == value if can(tobool(value))])
+    error_message = "A public repository gets the full defaults on every plan."
+  }
+
+  assert {
+    condition     = alltrue([for name in keys(var.free_private_repository_defaults) : local.repositories["closed"][name]])
+    error_message = "A paid plan has rulesets and auto-merge for private repositories."
+  }
+
+  assert {
+    condition     = alltrue([for name in keys(var.private_repository_defaults) : !local.repositories["closed"][name]])
+    error_message = "Paid add-ons are opt-in for private repositories."
+  }
+}
+
+run "opt_in_to_paid_add_ons" {
+  command = plan
+
+  variables {
+    subscription         = "team"
+    repository_overrides = { enable_secret_scanning = true }
+    repositories = {
+      inherits = { visibility = "private" }
+      own      = { visibility = "private", enable_codeql_default_setup = true }
+    }
+  }
+
+  assert {
+    condition     = local.repositories["inherits"].enable_secret_scanning && !local.repositories["inherits"].enable_codeql_default_setup && local.repositories["own"].enable_codeql_default_setup
+    error_message = "The owner's settings must win over the exceptions for private repositories."
+  }
+}
+
+run "reject_unavailable_settings_on_free" {
+  command = plan
+
+  variables {
+    repository_overrides = { allow_auto_merge = true }
+    repositories = {
+      closed = { visibility = "private", protect_default_branch = true }
+      open   = { visibility = "public" }
+    }
+  }
+
+  expect_failures = [data.github_repository.existing["closed"]]
+
+  assert {
+    condition     = toset(local.unavailable_repository_settings["closed"]) == toset(["allow_auto_merge", "protect_default_branch"]) && length(local.unavailable_repository_settings["open"]) == 0
+    error_message = "Only what GitHub Free doesn't offer must be reported."
+  }
+}
+
+run "reject_ruleset_id_without_ruleset" {
+  command = plan
+
+  variables {
+    repositories = {
+      closed = { visibility = "private", existing_ruleset_id = 12345678 }
+    }
+  }
+
+  expect_failures = [data.github_repository.existing["closed"]]
+}
+
+run "reject_ruleset_id_in_exceptions" {
+  command = plan
+
+  variables {
+    private_repository_defaults      = merge(var.private_repository_defaults, { existing_ruleset_id = 1 })
+    free_private_repository_defaults = merge(var.free_private_repository_defaults, { visibility = "public" })
+    repositories                     = { my-repo = { visibility = "public" } }
+  }
+
+  expect_failures = [var.private_repository_defaults, var.free_private_repository_defaults]
+}
+
+run "organization_rulesets_on_team" {
+  command = plan
+
+  variables {
+    subscription = "team"
+    organization = { default_repository_permission = "none" }
+    repositories = { my-repo = { visibility = "public" } }
+  }
+
+  override_data {
+    target = data.github_rest_api.organization[0]
+    values = { code = 200, body = "{\"id\": 1, \"login\": \"my-org\", \"billing_email\": \"billing@example.com\", \"two_factor_requirement_enabled\": true, \"plan\": {\"name\": \"team\"}}" }
+  }
+
+  override_data {
+    target = data.github_rest_api.members["admin"]
+    values = { body = jsonencode([{ login = "alice" }, { login = "carol" }]) }
+  }
+
+  assert {
+    condition     = local.organization_settings.protect_default_branches && local.organization_settings.protect_release_tags
+    error_message = "Paid plans get the organization rulesets by default."
+  }
+}
+
+run "no_organization_rulesets_on_free" {
+  command = plan
+
+  variables {
+    organization = { default_repository_permission = "none" }
+    repositories = { my-repo = { visibility = "public" } }
+  }
+
+  override_data {
+    target = data.github_rest_api.organization[0]
+    values = { code = 200, body = "{\"id\": 1, \"login\": \"my-org\", \"billing_email\": \"billing@example.com\", \"two_factor_requirement_enabled\": true, \"plan\": {\"name\": \"free\"}}" }
+  }
+
+  override_data {
+    target = data.github_rest_api.members["admin"]
+    values = { body = jsonencode([{ login = "alice" }, { login = "carol" }]) }
+  }
+
+  assert {
+    condition     = !local.organization_settings.protect_default_branches && !local.organization_settings.protect_release_tags
+    error_message = "GitHub Free has no organization rulesets."
+  }
+}
+
+run "warn_about_outdated_subscription" {
+  command = plan
+
+  variables {
+    organization = { default_repository_permission = "none" }
+    repositories = { my-repo = { visibility = "public" } }
+  }
+
+  override_data {
+    target = data.github_rest_api.organization[0]
+    values = { code = 200, body = "{\"id\": 1, \"login\": \"my-org\", \"billing_email\": \"billing@example.com\", \"two_factor_requirement_enabled\": true, \"plan\": {\"name\": \"team\"}}" }
+  }
+
+  override_data {
+    target = data.github_rest_api.members["admin"]
+    values = { body = jsonencode([{ login = "alice" }, { login = "carol" }]) }
+  }
+
+  expect_failures = [check.subscription_is_current]
 }
