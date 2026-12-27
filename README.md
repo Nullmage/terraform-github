@@ -44,6 +44,7 @@ $env:GITHUB_TOKEN = gh auth token     # bash: export GITHUB_TOKEN="$(gh auth tok
 | [`modules/repository`](modules/repository) | Everything that is managed for one repository |
 | [`modules/environment`](modules/environment) | Everything that is managed for one [deployment environment](#deployment-environments) (optional) |
 | [`modules/organization`](modules/organization) | Everything that is managed for an organization (optional) |
+| [`REVIEW.md`](REVIEW.md) | What Claude looks for in [pull request reviews](#pull-request-reviews) |
 | `owners/` | Your configuration, one `.tfvars` file per owner (not in this git repository) |
 
 ## Usage
