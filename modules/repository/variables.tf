@@ -26,7 +26,7 @@ variable "existing" {
 }
 
 variable "template_repository" {
-  description = "Template to create the repository from (only used when the repository doesn't exist yet). Using Nullmage/python-base brings the CI workflow that provides the required 'check' status."
+  description = "Template to create the repository from (only used when the repository doesn't exist yet)."
   type = object({
     owner      = string
     repository = string
@@ -112,9 +112,9 @@ variable "has_discussions" {
 ###############################################################################
 
 variable "required_status_checks" {
-  description = "Status check contexts that must pass before merging to the default branch. 'check' is the CI job in python-base. Empty list disables the rule."
+  description = "Status check contexts that must pass before merging to the default branch. For GitHub Actions, that is the name of the job. Empty list disables the rule."
   type        = list(string)
-  default     = ["check"]
+  default     = []
   nullable    = false
 }
 
@@ -150,9 +150,9 @@ variable "enable_codeql_default_setup" {
 }
 
 variable "codeql_languages" {
-  description = "Languages analysed by CodeQL default setup."
+  description = "Languages analysed by CodeQL default setup. GitHub rejects languages that the repository doesn't contain; actions means its workflows."
   type        = list(string)
-  default     = ["actions", "python"]
+  default     = ["actions"]
   nullable    = false
 }
 
@@ -272,7 +272,7 @@ variable "release_tag_patterns" {
 }
 
 variable "secret_scanning_non_provider_patterns" {
-  description = "Also detect generic secrets (private keys, connection strings, ...). null leaves it unmanaged. GitHub silently ignores this on repositories where it is not available, such as python-base (public, personal account)."
+  description = "Also detect generic secrets (private keys, connection strings, ...). null leaves it unmanaged. GitHub silently ignores this on repositories where it is not available, such as public repositories of a personal account."
   type        = bool
   default     = null
 }
@@ -285,9 +285,9 @@ variable "restrict_actions_to_verified" {
 }
 
 variable "allowed_actions_patterns" {
-  description = "Extra action patterns allowed when restrict_actions_to_verified = true. The default is the action python-base's CI uses."
+  description = "Extra action patterns allowed when restrict_actions_to_verified = true."
   type        = list(string)
-  default     = ["astral-sh/setup-uv@*"]
+  default     = []
   nullable    = false
 }
 

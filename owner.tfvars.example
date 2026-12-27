@@ -18,10 +18,10 @@ repositories = {
     # Adopt it instead of creating a duplicate (gh api repos/OWNER/REPO/rulesets):
     # existing_ruleset_id = 12345678
 
-    # --- Creating: start from the python-base template ---
+    # --- Creating: start from a template ---
     # template_repository = {
-    #   owner      = "Nullmage"
-    #   repository = "python-base"
+    #   owner      = "my-org"
+    #   repository = "my-template"
     # }
 
     # --- Descriptive settings (unset keeps what GitHub has) ---
@@ -34,14 +34,18 @@ repositories = {
     # require_last_push_approval      = true
     # require_code_owner_review       = true # needs a CODEOWNERS file
 
+    # --- What your CI uses (off by default) ---
+    # Jobs that must pass before merging:
+    # required_status_checks = ["test"]
+    # Third-party actions:
+    # allowed_actions_patterns = ["my-org/my-action@*"]
+    # Languages CodeQL analyses, next to the workflows:
+    # codeql_languages = ["actions", "python"]
+
     # --- Opt out of a default ---
-    # No code in the repository yet:
+    # No workflows in the repository yet:
     # enable_codeql_default_setup   = false
     # require_code_scanning_results = false
-    # No CI job called "check" yet:
-    # required_status_checks = []
-    # Third-party actions your workflows use (replaces the default list):
-    # allowed_actions_patterns = ["my-org/my-action@*"]
 
     # --- After committing .github/workflows/actions.lock (see README) ---
     # require_actions_lockfile = true
@@ -88,7 +92,7 @@ repositories = {
 #   # --- Opt out of a default ---
 #   # members_can_create_public_repositories  = true
 #   # members_can_create_private_repositories = true
-#   # Third-party actions your workflows use (replaces the default list):
+#   # Third-party actions your workflows use:
 #   # allowed_actions_patterns = ["my-org/my-action@*"]
 #
 #   # --- Paid plans (off by default) ---
