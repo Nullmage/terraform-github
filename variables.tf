@@ -34,7 +34,7 @@ variable "subscription" {
 # from a variable with an object type. config.tf and organization.tf set the types.
 
 variable "repository_defaults" {
-  description = "Settings for every repository, unless var.repository_overrides or the repository sets them. Set in defaults.auto.tfvars."
+  description = "Settings for every repository, unless var.repository_overrides or the repository sets them. Set in defaults.repository.auto.tfvars."
   type        = any
   nullable    = false
 
@@ -45,7 +45,7 @@ variable "repository_defaults" {
 }
 
 variable "private_repository_defaults" {
-  description = "Exceptions to var.repository_defaults for private and internal repositories. Set in defaults.auto.tfvars."
+  description = "Exceptions to var.repository_defaults for private and internal repositories. Set in defaults.repository.auto.tfvars."
   type        = any
   nullable    = false
 
@@ -56,7 +56,7 @@ variable "private_repository_defaults" {
 }
 
 variable "free_private_repository_defaults" {
-  description = "Exceptions to var.repository_defaults for private repositories on GitHub Free, which doesn't offer these settings there. Set in defaults.auto.tfvars."
+  description = "Exceptions to var.repository_defaults for private repositories on GitHub Free, which doesn't offer these settings there. Set in defaults.repository.auto.tfvars."
   type        = any
   nullable    = false
 
@@ -67,25 +67,25 @@ variable "free_private_repository_defaults" {
 }
 
 variable "environment_defaults" {
-  description = "Settings for every environment of a repository, unless the environment sets them. Set in defaults.auto.tfvars."
+  description = "Settings for every environment of a repository, unless the environment sets them. Set in defaults.environment.auto.tfvars."
   type        = any
   nullable    = false
 }
 
 variable "private_environment_defaults" {
-  description = "Exceptions to var.environment_defaults for environments of private and internal repositories where GitHub only offers these settings on Enterprise. Set in defaults.auto.tfvars."
+  description = "Exceptions to var.environment_defaults for environments of private and internal repositories where GitHub only offers these settings on Enterprise. Set in defaults.environment.auto.tfvars."
   type        = any
   nullable    = false
 }
 
 variable "organization_defaults" {
-  description = "Settings for the organization, unless var.organization sets them. Set in defaults.auto.tfvars."
+  description = "Settings for the organization, unless var.organization sets them. Set in defaults.organization.auto.tfvars."
   type        = any
   nullable    = false
 }
 
 variable "free_organization_defaults" {
-  description = "Exceptions to var.organization_defaults for organizations on GitHub Free. Set in defaults.auto.tfvars."
+  description = "Exceptions to var.organization_defaults for organizations on GitHub Free. Set in defaults.organization.auto.tfvars."
   type        = any
   nullable    = false
 }

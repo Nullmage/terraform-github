@@ -7,7 +7,7 @@ mock_provider "github" {
   }
 }
 
-# From defaults.auto.tfvars.
+# From defaults.organization.auto.tfvars.
 variable "organization_defaults" {
   type = any
 }

@@ -1,5 +1,5 @@
-# The hardened defaults are in defaults.auto.tfvars. Settings without a default here must
-# be passed, so that none is left out of that file by accident.
+# The hardened defaults are in defaults.environment.auto.tfvars. Settings without a default
+# here must be passed, so that none is left out of that file by accident.
 
 ###############################################################################
 # Target environment

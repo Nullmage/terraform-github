@@ -10,8 +10,8 @@ locals {
   )
 
   # Every setting an organization may have. A new setting must also be passed to the
-  # module below, and added to defaults.auto.tfvars. It is only optional here if it has
-  # no default there.
+  # module below, and added to defaults.organization.auto.tfvars. It is only optional here
+  # if it has no default there.
   organization_settings = convert(
     local.merged_organization_settings,
     object({

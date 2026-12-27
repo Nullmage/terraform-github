@@ -1,7 +1,7 @@
 # Copy to owners/<owner>.tfvars and adjust (see README, Usage). Pass it with
 # -var-file, in the workspace named after the owner.
 #
-# Only set what differs from the hardened defaults in defaults.auto.tfvars.
+# Only set what differs from the hardened defaults in the defaults.*.auto.tfvars files.
 
 # GitHub user or organization. Must be the name of the workspace.
 owner = "my-user-or-org"
