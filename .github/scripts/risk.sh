@@ -66,9 +66,12 @@ classify() {
 
   if [[ -z $others ]]; then
     level=$(gh api --paginate "$repo/pulls/$pr/commits" --jq '.[].commit.message' | update_level)
-    # The update type replaces the size and file rules, except for the red files.
+    # Only the provider lock file can be green, whatever its size. No one looks at these PRs.
     while IFS=$'\t' read -r deletions path; do
-      if [[ $(file_level "$path" "$deletions") == red ]]; then level=red; fi
+      if [[ $path != .terraform.lock.hcl ]]; then
+        level=$(highest "$level" yellow)
+        level=$(highest "$level" "$(file_level "$path" "$deletions")")
+      fi
     done <<<"$files"
     echo "$level"
     return
