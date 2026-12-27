@@ -483,12 +483,15 @@ full-length commit SHA yourself.
 | `risk: red` | Over 400 lines, or workflows, defaults, provider versions, or a module's rulesets, security, Actions policy, members or teams. Major updates by Dependabot | By you |
 
 [risk.sh](.github/scripts/risk.sh) has the exact rules. Claude and later pushes can raise the
-level, but nothing lowers it except changing the label yourself.
+level, but never lower it. You can undo that by changing the label, but not go below what the
+script computes.
 
 - **Important findings** are inline comments, which block merging until you resolve them. If
   one is wrong, say why when you resolve it, and correct [REVIEW.md](REVIEW.md).
 - **After a push**, Claude doesn't review again and a green PR no longer merges by itself. Add
   the label `claude-review` for both. Updating the branch from `main` is also a push.
+- **Patch updates by Dependabot** merge without anyone looking at them, also those of the
+  pre-commit hooks, which run in CI. Updates of actions are always red.
 - **PRs from forks** get no label and no review. Dependabot's are only reviewed if you add
   `claude-review`.
 
