@@ -104,6 +104,36 @@ run "create_without_license" {
   }
 }
 
+run "archive_on_destroy_by_default" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  assert {
+    condition     = github_repository.this.archive_on_destroy
+    error_message = "By default, a repository must be archived instead of deleted."
+  }
+}
+
+run "delete_on_destroy" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    archive_on_destroy = false
+  }
+
+  assert {
+    condition     = !github_repository.this.archive_on_destroy
+    error_message = "archive_on_destroy = false must reach the repository."
+  }
+}
+
 run "visibility_must_be_filled_in" {
   command = plan
 
