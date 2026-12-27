@@ -65,6 +65,12 @@ locals {
         enable_private_vulnerability_reporting = bool
         enable_codeql_default_setup            = bool
         codeql_languages                       = list(string)
+        allow_squash_merge                     = bool
+        allow_merge_commit                     = bool
+        allow_rebase_merge                     = bool
+        squash_merge_commit_title              = string
+        squash_merge_commit_message            = string
+        delete_branch_on_merge                 = bool
         allow_auto_merge                       = bool
         allow_update_branch                    = bool
         web_commit_signoff_required            = bool

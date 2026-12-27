@@ -22,15 +22,15 @@ resource "github_repository" "this" {
   has_wiki        = var.has_wiki
   has_discussions = var.has_discussions
 
-  # Pull requests: squash merge only, using PR title + body
-  allow_squash_merge          = true
-  allow_merge_commit          = false
-  allow_rebase_merge          = false
-  squash_merge_commit_title   = "PR_TITLE"
-  squash_merge_commit_message = "PR_BODY"
+  # Pull requests. The ruleset allows the same merge methods, see rulesets.tf.
+  allow_squash_merge          = var.allow_squash_merge
+  allow_merge_commit          = var.allow_merge_commit
+  allow_rebase_merge          = var.allow_rebase_merge
+  squash_merge_commit_title   = var.squash_merge_commit_title
+  squash_merge_commit_message = var.squash_merge_commit_message
   allow_auto_merge            = var.allow_auto_merge
   allow_update_branch         = var.allow_update_branch
-  delete_branch_on_merge      = true
+  delete_branch_on_merge      = var.delete_branch_on_merge
   web_commit_signoff_required = var.web_commit_signoff_required
 
   # Left out where it is off and may not be available, see security.tf.

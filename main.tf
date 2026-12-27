@@ -81,6 +81,12 @@ module "repositories" {
   enable_private_vulnerability_reporting = each.value.enable_private_vulnerability_reporting
   enable_codeql_default_setup            = each.value.enable_codeql_default_setup
   codeql_languages                       = each.value.codeql_languages
+  allow_squash_merge                     = each.value.allow_squash_merge
+  allow_merge_commit                     = each.value.allow_merge_commit
+  allow_rebase_merge                     = each.value.allow_rebase_merge
+  squash_merge_commit_title              = each.value.squash_merge_commit_title
+  squash_merge_commit_message            = each.value.squash_merge_commit_message
+  delete_branch_on_merge                 = each.value.delete_branch_on_merge
   allow_auto_merge                       = each.value.allow_auto_merge
   allow_update_branch                    = each.value.allow_update_branch
   web_commit_signoff_required            = each.value.web_commit_signoff_required

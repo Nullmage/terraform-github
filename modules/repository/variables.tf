@@ -156,6 +156,62 @@ variable "codeql_languages" {
 # repository or a GitHub plan that offers them.
 ###############################################################################
 
+variable "allow_squash_merge" {
+  description = "Allow squash merging pull requests, also in the default branch ruleset. At least one merge method must be allowed."
+  type        = bool
+  nullable    = false
+
+  validation {
+    condition     = var.allow_squash_merge || var.allow_merge_commit || var.allow_rebase_merge
+    error_message = "${var.name}: at least one of allow_squash_merge, allow_merge_commit and allow_rebase_merge must be true."
+  }
+}
+
+variable "allow_merge_commit" {
+  description = "Allow merging pull requests with a merge commit, also in the default branch ruleset. Needs require_linear_history = false if protect_default_branch is on."
+  type        = bool
+  nullable    = false
+
+  validation {
+    condition     = !(var.allow_merge_commit && var.protect_default_branch && var.require_linear_history)
+    error_message = "${var.name}: allow_merge_commit has no effect on the default branch while require_linear_history forbids merge commits. Set require_linear_history = false."
+  }
+}
+
+variable "allow_rebase_merge" {
+  description = "Allow rebase merging pull requests, also in the default branch ruleset."
+  type        = bool
+  nullable    = false
+}
+
+variable "squash_merge_commit_title" {
+  description = "Default title of a squash merge commit: PR_TITLE or COMMIT_OR_PR_TITLE (the commit's title if the pull request has only one). Only applied when allow_squash_merge = true."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = contains(["PR_TITLE", "COMMIT_OR_PR_TITLE"], var.squash_merge_commit_title)
+    error_message = "${var.name}: squash_merge_commit_title must be one of: PR_TITLE, COMMIT_OR_PR_TITLE."
+  }
+}
+
+variable "squash_merge_commit_message" {
+  description = "Default message of a squash merge commit: PR_BODY, COMMIT_MESSAGES or BLANK. Only applied when allow_squash_merge = true."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = contains(["PR_BODY", "COMMIT_MESSAGES", "BLANK"], var.squash_merge_commit_message)
+    error_message = "${var.name}: squash_merge_commit_message must be one of: PR_BODY, COMMIT_MESSAGES, BLANK."
+  }
+}
+
+variable "delete_branch_on_merge" {
+  description = "Delete the head branch of a pull request once it is merged."
+  type        = bool
+  nullable    = false
+}
+
 variable "allow_auto_merge" {
   description = "Allow auto-merge so PRs merge as soon as checks pass."
   type        = bool

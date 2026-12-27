@@ -29,9 +29,16 @@ repository_defaults = {
   has_wiki        = false
   has_discussions = false
 
-  # --- Pull requests (always squash merge only) ----------------------------------
-  allow_auto_merge    = true # merges as soon as the required checks pass
-  allow_update_branch = true # suggests updating a branch that is behind
+  # --- Pull requests -------------------------------------------------------------
+  # The ruleset for the default branch allows the same merge methods.
+  allow_squash_merge          = true
+  allow_merge_commit          = false # true needs require_linear_history = false
+  allow_rebase_merge          = false
+  squash_merge_commit_title   = "PR_TITLE" # or COMMIT_OR_PR_TITLE
+  squash_merge_commit_message = "PR_BODY"  # or COMMIT_MESSAGES, BLANK
+  delete_branch_on_merge      = true
+  allow_auto_merge            = true # merges as soon as the required checks pass
+  allow_update_branch         = true # suggests updating a branch that is behind
 
   # --- Default branch: no deletion or force push, and changes by PR only ---------
   # existing_ruleset_id: set it for a repository that already has a branch ruleset.
