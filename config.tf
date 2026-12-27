@@ -7,13 +7,35 @@ locals {
   non_public_repositories   = [for name, settings in local.stated_repository_settings : name if try(settings.visibility, null) != "public"]
   free_private_repositories = [for name in local.non_public_repositories : name if var.subscription == "free"]
 
+  # GitHub only offers some protection rules for them on Enterprise. On Free, they have no
+  # environments at all, see free_private_repository_defaults.
+  limited_environment_repositories = [for name in local.non_public_repositories : name if !contains(["free", "enterprise"], coalesce(var.subscription, "unset"))]
+
   # merge() ignores null.
-  merged_repository_settings = {
+  layered_repository_settings = {
     for name, settings in local.stated_repository_settings : name => merge(
       var.repository_defaults,
       contains(local.non_public_repositories, name) ? var.private_repository_defaults : null,
       contains(local.free_private_repositories, name) ? var.free_private_repository_defaults : null,
       settings,
+    )
+  }
+
+  # The same, with the defaults of each environment filled in.
+  merged_repository_settings = {
+    for name, settings in local.layered_repository_settings : name => merge(
+      settings,
+      # try() leaves a missing or malformed environments to convert() below, which
+      # rejects it.
+      try({
+        environments = {
+          for environment, environment_settings in settings.environments : environment => merge(
+            var.environment_defaults,
+            contains(local.limited_environment_repositories, name) ? var.private_environment_defaults : null,
+            environment_settings,
+          )
+        }
+      }, null),
     )
   }
 
@@ -64,21 +86,50 @@ locals {
         fork_pr_approval_policy                = string
         enable_immutable_releases              = bool
         require_actions_lockfile               = bool
+        environments = map(object({
+          restrict_deployment_refs   = bool
+          deployment_branch_patterns = list(string)
+          deployment_tag_patterns    = list(string)
+          reviewer_users             = list(string)
+          reviewer_teams             = list(string)
+          prevent_self_review        = bool
+          can_admins_bypass          = bool
+          wait_timer                 = number
+          variables                  = map(string)
+        }))
       })
     )
   }
 
   # What GitHub Free doesn't offer for private repositories. Rejected in main.tf.
+  # jsonencode(), because [] and {} never equal a typed collection.
   unavailable_repository_settings = {
     for name, settings in local.repositories : name => [
       for key, value in var.free_private_repository_defaults : key
-      if contains(local.free_private_repositories, name) && try(settings[key] != value, false)
+      if contains(local.free_private_repositories, name) && try(jsonencode(settings[key]) != jsonencode(value), false)
     ]
+  }
+
+  # What GitHub only offers for private repositories on Enterprise. Rejected in main.tf.
+  unavailable_environment_settings = {
+    for name, settings in local.repositories : name => flatten([
+      for environment, environment_settings in settings.environments : [
+        for key, value in var.private_environment_defaults : "environments.${environment}.${key}"
+        if contains(local.limited_environment_repositories, name) && try(jsonencode(environment_settings[key]) != jsonencode(value), false)
+      ]
+    ])
   }
 
   # convert() drops these without an error. Rejected in main.tf.
   unknown_repository_settings = {
     for name, settings in local.merged_repository_settings :
-    name => setsubtract(keys(settings), keys(local.repositories[name]))
+    name => setunion(
+      setsubtract(keys(settings), keys(local.repositories[name])),
+      flatten([
+        for environment, environment_settings in settings.environments : [
+          for key in setsubtract(keys(environment_settings), keys(local.repositories[name].environments[environment])) : "environments.${environment}.${key}"
+        ]
+      ]),
+    )
   }
 }

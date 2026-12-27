@@ -79,7 +79,8 @@ locals {
     ]),
   )
 
-  team_slugs = { for name in keys(local.teams) : name => replace(lower(name), "/[^a-z0-9_]+/", "-") }
+  # Of the managed teams, and of the other teams that are reviewers.
+  team_slugs = { for name in setunion(keys(local.teams), local.unmanaged_reviewer_teams) : name => replace(lower(name), "/[^a-z0-9_]+/", "-") }
 
   team_repositories = merge([
     for name, team in local.teams : {
@@ -138,9 +139,9 @@ data "github_rest_api" "more_members" {
 }
 
 data "github_rest_api" "team" {
-  for_each = local.team_slugs
+  for_each = local.teams
 
-  endpoint = "orgs/${var.owner}/teams/${each.value}"
+  endpoint = "orgs/${var.owner}/teams/${local.team_slugs[each.key]}"
 }
 
 # Code 204 if the team has access to the repository.
@@ -236,7 +237,7 @@ module "organization" {
   existing_teams   = local.existing_teams
 
   # Repositories that are managed here must exist before a team gets access.
-  repository_names = { for name, repository in module.repositories : name => basename(repository.full_name) }
+  repository_names = local.repository_names
 
   billing_email                            = local.organization_settings.billing_email
   name                                     = local.organization_settings.name

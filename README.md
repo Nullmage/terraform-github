@@ -21,7 +21,8 @@ Optionally, it also manages an organization: settings, members, teams and more. 
   - classic PAT / `gh auth token`: `repo` and `workflow` scopes (a default `gh auth login` token has both)
   - fine-grained PAT or GitHub App: repository permissions **Administration**,
     **Contents**, **Actions**, **Code scanning alerts** (`security_events`) and
-    **Dependabot alerts**, all read & write
+    **Dependabot alerts**, all read & write. [Environments](#deployment-environments) also
+    need **Environments**, read & write
 
 Managing an organization also needs the `admin:org` scope, see
 [docs/organizations.md](docs/organizations.md#set-up).
@@ -37,6 +38,7 @@ $env:GITHUB_TOKEN = gh auth token     # bash: export GITHUB_TOKEN="$(gh auth tok
 | `*.tf` | Root module: checks the configuration, adopts what already exists and calls the modules |
 | [`defaults.auto.tfvars`](defaults.auto.tfvars) | The hardened defaults for repositories and organizations. Terraform loads it by itself |
 | [`modules/repository`](modules/repository) | Everything that is managed for one repository |
+| [`modules/environment`](modules/environment) | Everything that is managed for one [deployment environment](#deployment-environments) (optional) |
 | [`modules/organization`](modules/organization) | Everything that is managed for an organization (optional) |
 | `owners/` | Your configuration, one `.tfvars` file per owner (not in this git repository) |
 
@@ -70,8 +72,8 @@ Each file must also state the owner's GitHub plan in `subscription`, because the
 [defaults.auto.tfvars](defaults.auto.tfvars) shows what a repository gets if you set
 nothing but its `visibility`. Your file only needs what differs.
 [modules/repository/variables.tf](modules/repository/variables.tf) describes the
-settings; `existing_ruleset_id` (see below) is the only one not listed there. The
-plan also fails on an unknown setting. Two mistakes are harder to spot:
+settings, except `existing_ruleset_id` (see below) and
+[`environments`](#deployment-environments). The plan also fails on an unknown setting. Two mistakes are harder to spot:
 
 - A value of the wrong type fails with, for example, `a bool is required`, without
   naming the repository or the setting.
@@ -98,6 +100,7 @@ GitHub doesn't offer:
 | Private repositories: rulesets, auto-merge | ✘ | ✔ | ✔ |
 | Private repositories: secret scanning, CodeQL | ✘ | ✘ | opt-in, paid add-ons |
 | Private repositories: private vulnerability reporting | ✘ | ✘ | ✘ |
+| Private repositories: [environments](#deployment-environments) | ✘ | ✔, without reviewers and wait timer | ✔, on Team without reviewers and wait timer |
 | [Organization](docs/organizations.md) rulesets, for every repository | ✘ | - | ✔ |
 
 - On GitHub Free, **nothing protects the default branch of a private repository**: anyone
@@ -198,11 +201,63 @@ code in `codeql_languages`.
 Once the repository has CI, list its jobs in `required_status_checks`. Until then,
 PRs can be merged without passing any CI.
 
+### Deployment environments
+
+A repository's `environments` protect what its workflows deploy to, and the secrets they
+use for it:
+
+```hcl
+repositories = {
+  my-repo = {
+    visibility = "public"
+    environments = {
+      staging = {}
+      production = {
+        reviewer_users          = ["alice"]
+        reviewer_teams          = ["platform"] # organizations only
+        deployment_tag_patterns = ["v*"]
+        variables               = { REGION = "eu-north-1" }
+      }
+    }
+  }
+}
+```
+
+By default, only the default branch can deploy, and admins can't bypass the rules.
+`environment_defaults` in [defaults.auto.tfvars](defaults.auto.tfvars) lists every setting
+and [modules/environment/variables.tf](modules/environment/variables.tf) describes them.
+
+> [!WARNING]
+> Removing or renaming an environment **deletes it on GitHub, with its secrets**. So does
+> removing its repository from the file, although the repository itself is only archived.
+
+- An existing environment is adopted. Its reviewers, wait timer and admin bypass change to
+  what you list, so read the plan.
+- The plan warns about branch and tag patterns that exist on GitHub but aren't listed, and
+  leaves them alone. The same goes for variables and other environments, without a warning.
+- One approval is enough, however many reviewers there are. Reviewers need read access to
+  the repository.
+- In private and internal repositories, reviewers, wait timers and turning off
+  `can_admins_bypass` need GitHub Enterprise.
+- Secrets aren't managed, because they could end up in the state. Avoid them with
+  [OpenID Connect](https://docs.github.com/en/actions/concepts/security/openid-connect), or
+  use `gh secret set MY_SECRET --env production --repo my-user/my-repo`.
+- An environment only protects jobs that name it, with `environment: production`. Other
+  jobs can't read its secrets.
+
+To stop managing an environment without deleting it, change the state first, then remove
+its entry:
+
+```powershell
+terraform state rm 'module.environments["my-repo/production"]'
+```
+
 ### Stop managing or rename a repository
 
 > [!WARNING]
 > Removing or renaming an entry in `repositories` **archives** that repository on the
-> next apply, or deletes it if it was applied with `archive_on_destroy = false`.
+> next apply, or deletes it if it was applied with `archive_on_destroy = false`. Its
+> [environments](#deployment-environments) are deleted, with their secrets.
 
 Select the owner's workspace and change the state first. These commands are for bash or PowerShell 7.3+; Windows
 PowerShell 5.1 needs `\"` instead of `"` inside the single quotes.
@@ -215,8 +270,11 @@ terraform state rm 'module.repositories["my-repo"]'
 terraform state mv 'module.repositories["my-repo"]' 'module.repositories["new-name"]'
 ```
 
+Do the same for each of its environments, for example
+`module.environments["my-repo/production"]`.
+
 Check the plan after a rename: it must not create, replace or destroy the
-repository.
+repository or its environments.
 
 ### Move from the YAML configuration
 
@@ -279,9 +337,10 @@ These are the defaults for public repositories. Private ones get fewer, see
 | Actions | only GitHub-owned, verified and explicitly allowed actions, **full-length SHA pinning required** | `github_actions_repository_permissions` |
 | Workflow token | `GITHUB_TOKEN` read-only, Actions can't approve PRs | `github_workflow_repository_permissions` |
 | Fork pull requests | workflows need approval for all external contributors (public repositories) | `terraform_data` + `gh api` |
+| Environments (opt-in) | only the default branch can deploy, no admin bypass; opt-in: reviewers, wait timer, other branches and tags, variables | `github_repository_environment`, `github_repository_environment_deployment_policy`, `github_actions_environment_variable` |
 
-Not managed: labels,
-collaborators, environments, webhooks, Pages, autolinks, secrets/variables.
+Not managed: labels, collaborators, webhooks, Pages, autolinks, secrets, and variables
+outside environments.
 Repository *content* such as `.github/dependabot.yml` and CI workflows is not
 managed either.
 
@@ -306,9 +365,12 @@ managed either.
 4. **Private repositories: turning off secret scanning, CodeQL or private vulnerability
    reporting.** Terraform then stops managing the feature, because GitHub may refuse the
    request where it isn't available. If it was on, turn it off on GitHub.
+5. **Environments: removing all reviewers.** If someone does that on GitHub, the provider
+   doesn't notice. It does notice other changes to an environment.
 
 `archive_on_destroy = true` (default) means `terraform destroy` **archives**
-every managed repository and never deletes it.
+every managed repository and never deletes it. It does delete the managed
+[environments](#deployment-environments).
 
 ## Best practices
 

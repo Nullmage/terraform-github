@@ -48,6 +48,19 @@ repositories = {
     # Languages CodeQL analyses, next to the workflows:
     # codeql_languages = ["actions", "python"]
 
+    # --- Deployment environments (none by default) ---
+    # Only the default branch can deploy, unless you list others. Removing an environment
+    # from this list deletes it on GitHub, with its secrets (see README).
+    # environments = {
+    #   production = {
+    #     reviewer_users          = ["alice"] # private repositories: Enterprise only
+    #     reviewer_teams          = ["platform"]
+    #     prevent_self_review     = true # with 2+ maintainers
+    #     deployment_tag_patterns = ["v*"]
+    #     variables               = { REGION = "eu-north-1" } # not for secrets
+    #   }
+    # }
+
     # --- Private, with paid add-ons (off by default for private repositories) ---
     # enable_secret_scanning        = true # GitHub Secret Protection
     # enable_codeql_default_setup   = true # GitHub Code Security

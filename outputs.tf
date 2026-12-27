@@ -15,3 +15,8 @@ output "organization" {
   description = "The managed organization, or null if var.organization is not set."
   value       = one(module.organization)
 }
+
+output "environments" {
+  description = "The managed environments, by repository/environment."
+  value       = module.environments
+}
