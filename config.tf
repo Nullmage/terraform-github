@@ -4,13 +4,15 @@ locals {
     for name, settings in var.repositories : name => merge(var.repository_overrides, settings)
   }
 
-  non_public_repositories = [for name, settings in local.stated_repository_settings : name if try(settings.visibility, null) != "public"]
+  non_public_repositories   = [for name, settings in local.stated_repository_settings : name if try(settings.visibility, null) != "public"]
+  free_private_repositories = [for name in local.non_public_repositories : name if var.subscription == "free"]
 
+  # merge() ignores null.
   merged_repository_settings = {
     for name, settings in local.stated_repository_settings : name => merge(
       var.repository_defaults,
-      { for key, value in var.private_repository_defaults : key => value if contains(local.non_public_repositories, name) },
-      { for key, value in var.free_private_repository_defaults : key => value if contains(local.non_public_repositories, name) && var.subscription == "free" },
+      contains(local.non_public_repositories, name) ? var.private_repository_defaults : null,
+      contains(local.free_private_repositories, name) ? var.free_private_repository_defaults : null,
       settings,
     )
   }
@@ -70,7 +72,7 @@ locals {
   unavailable_repository_settings = {
     for name, settings in local.repositories : name => [
       for key, value in var.free_private_repository_defaults : key
-      if var.subscription == "free" && contains(local.non_public_repositories, name) && try(settings[key] != value, false)
+      if contains(local.free_private_repositories, name) && try(settings[key] != value, false)
     ]
   }
 

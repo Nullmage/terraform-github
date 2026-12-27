@@ -29,6 +29,17 @@ override_data {
   values = { repo_id = null, visibility = null, topics = null }
 }
 
+# An organization on GitHub Free with two owners, unless a test says otherwise.
+override_data {
+  target = data.github_rest_api.organization[0]
+  values = { code = 200, body = "{\"id\": 1, \"login\": \"my-org\", \"billing_email\": \"billing@example.com\", \"two_factor_requirement_enabled\": true, \"plan\": {\"name\": \"free\"}}" }
+}
+
+override_data {
+  target = data.github_rest_api.members["admin"]
+  values = { body = jsonencode([{ login = "alice" }, { login = "carol" }]) }
+}
+
 # From defaults.auto.tfvars.
 variable "repository_defaults" {
   type = any
@@ -315,16 +326,6 @@ run "organization_without_repositories" {
     organization = { default_repository_permission = "none" }
   }
 
-  override_data {
-    target = data.github_rest_api.organization[0]
-    values = { code = 200, body = "{\"id\": 1, \"login\": \"my-org\", \"billing_email\": \"billing@example.com\", \"two_factor_requirement_enabled\": true, \"plan\": {\"name\": \"free\"}}" }
-  }
-
-  override_data {
-    target = data.github_rest_api.members["admin"]
-    values = { body = jsonencode([{ login = "alice" }, { login = "carol" }]) }
-  }
-
   # Only a warning.
   expect_failures = [check.organization_has_repositories]
 
@@ -361,11 +362,6 @@ run "load_organization" {
   override_data {
     target = data.github_repository.existing["managed"]
     values = { repo_id = null, visibility = null, topics = null }
-  }
-
-  override_data {
-    target = data.github_rest_api.organization[0]
-    values = { code = 200, body = "{\"id\": 1, \"login\": \"my-org\", \"billing_email\": \"billing@example.com\", \"two_factor_requirement_enabled\": true, \"plan\": {\"name\": \"free\"}}" }
   }
 
   override_data {
@@ -578,61 +574,7 @@ run "defaults_on_free" {
   }
 }
 
-run "defaults_on_pro" {
-  command = plan
-
-  variables {
-    subscription = "pro"
-    repositories = {
-      open   = { visibility = "public" }
-      closed = { visibility = "private" }
-    }
-  }
-
-  assert {
-    condition     = alltrue([for name, value in var.repository_defaults : local.repositories["open"][name] == value if can(tobool(value))])
-    error_message = "A public repository gets the full defaults on every plan."
-  }
-
-  assert {
-    condition     = alltrue([for name in keys(var.free_private_repository_defaults) : local.repositories["closed"][name]])
-    error_message = "A paid plan has rulesets and auto-merge for private repositories."
-  }
-
-  assert {
-    condition     = alltrue([for name in keys(var.private_repository_defaults) : !local.repositories["closed"][name]])
-    error_message = "Paid add-ons are opt-in for private repositories."
-  }
-}
-
-run "defaults_on_team" {
-  command = plan
-
-  variables {
-    subscription = "team"
-    repositories = {
-      open   = { visibility = "public" }
-      closed = { visibility = "private" }
-    }
-  }
-
-  assert {
-    condition     = alltrue([for name, value in var.repository_defaults : local.repositories["open"][name] == value if can(tobool(value))])
-    error_message = "A public repository gets the full defaults on every plan."
-  }
-
-  assert {
-    condition     = alltrue([for name in keys(var.free_private_repository_defaults) : local.repositories["closed"][name]])
-    error_message = "A paid plan has rulesets and auto-merge for private repositories."
-  }
-
-  assert {
-    condition     = alltrue([for name in keys(var.private_repository_defaults) : !local.repositories["closed"][name]])
-    error_message = "Paid add-ons are opt-in for private repositories."
-  }
-}
-
-run "defaults_on_enterprise" {
+run "defaults_on_paid_plans" {
   command = plan
 
   variables {
@@ -734,11 +676,6 @@ run "organization_rulesets_on_team" {
     values = { code = 200, body = "{\"id\": 1, \"login\": \"my-org\", \"billing_email\": \"billing@example.com\", \"two_factor_requirement_enabled\": true, \"plan\": {\"name\": \"team\"}}" }
   }
 
-  override_data {
-    target = data.github_rest_api.members["admin"]
-    values = { body = jsonencode([{ login = "alice" }, { login = "carol" }]) }
-  }
-
   assert {
     condition     = local.organization_settings.protect_default_branches && local.organization_settings.protect_release_tags
     error_message = "Paid plans get the organization rulesets by default."
@@ -751,16 +688,6 @@ run "no_organization_rulesets_on_free" {
   variables {
     organization = { default_repository_permission = "none" }
     repositories = { my-repo = { visibility = "public" } }
-  }
-
-  override_data {
-    target = data.github_rest_api.organization[0]
-    values = { code = 200, body = "{\"id\": 1, \"login\": \"my-org\", \"billing_email\": \"billing@example.com\", \"two_factor_requirement_enabled\": true, \"plan\": {\"name\": \"free\"}}" }
-  }
-
-  override_data {
-    target = data.github_rest_api.members["admin"]
-    values = { body = jsonencode([{ login = "alice" }, { login = "carol" }]) }
   }
 
   assert {
@@ -780,11 +707,6 @@ run "warn_about_outdated_subscription" {
   override_data {
     target = data.github_rest_api.organization[0]
     values = { code = 200, body = "{\"id\": 1, \"login\": \"my-org\", \"billing_email\": \"billing@example.com\", \"two_factor_requirement_enabled\": true, \"plan\": {\"name\": \"team\"}}" }
-  }
-
-  override_data {
-    target = data.github_rest_api.members["admin"]
-    values = { body = jsonencode([{ login = "alice" }, { login = "carol" }]) }
   }
 
   expect_failures = [check.subscription_is_current]
