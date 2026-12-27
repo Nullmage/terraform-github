@@ -1,15 +1,9 @@
 output "repositories" {
   description = "The managed repositories, by name."
   value       = module.repositories
-
-  # Without any, every repository in state would be archived. An organization may
-  # have no managed repositories, so there it is only a warning, see below.
-  precondition {
-    condition     = length(var.repositories) > 0 || local.manage_organization
-    error_message = "No repositories are set for ${var.owner}."
-  }
 }
 
+# Without an organization this is an error, see var.repositories.
 check "organization_has_repositories" {
   assert {
     condition     = length(var.repositories) > 0 || !local.manage_organization

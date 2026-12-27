@@ -72,3 +72,16 @@ check "two_factor_required" {
     error_message = "${local.login} doesn't require two-factor authentication. Turn it on under Settings > Authentication security. Members without it lose access until they enable it."
   }
 }
+
+# Warnings for the same reason.
+check "repositories_protected_from_their_admins" {
+  assert {
+    condition     = var.existing.members_can_delete_repositories != true
+    error_message = "Members of ${local.login} with admin access to a repository can delete or transfer it. Turn that off under Settings > Member privileges."
+  }
+
+  assert {
+    condition     = var.existing.members_can_change_repo_visibility != true
+    error_message = "Members of ${local.login} with admin access to a repository can make it public. Turn that off under Settings > Member privileges."
+  }
+}

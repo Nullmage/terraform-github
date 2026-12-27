@@ -7,6 +7,11 @@ mock_provider "github" {
   }
 }
 
+# From defaults.auto.tfvars.
+variable "organization_defaults" {
+  type = any
+}
+
 variables {
   default_repository_permission = "none"
   existing = {
@@ -18,6 +23,23 @@ variables {
     plan                           = { name = "free" }
   }
   existing_members = { alice = "admin", bob = "admin", carol = "member" }
+
+  members_can_create_public_repositories   = var.organization_defaults.members_can_create_public_repositories
+  members_can_create_private_repositories  = var.organization_defaults.members_can_create_private_repositories
+  members_can_create_internal_repositories = var.organization_defaults.members_can_create_internal_repositories
+  members_can_create_public_pages          = var.organization_defaults.members_can_create_public_pages
+  members_can_create_private_pages         = var.organization_defaults.members_can_create_private_pages
+  members_can_fork_private_repositories    = var.organization_defaults.members_can_fork_private_repositories
+  has_organization_projects                = var.organization_defaults.has_organization_projects
+  has_repository_projects                  = var.organization_defaults.has_repository_projects
+  web_commit_signoff_required              = var.organization_defaults.web_commit_signoff_required
+  restrict_actions_to_verified             = var.organization_defaults.restrict_actions_to_verified
+  allowed_actions_patterns                 = var.organization_defaults.allowed_actions_patterns
+  fork_pr_approval_policy                  = var.organization_defaults.fork_pr_approval_policy
+  enable_private_secret_scanning           = var.organization_defaults.enable_private_secret_scanning
+  protect_default_branches                 = var.organization_defaults.protect_default_branches
+  protect_release_tags                     = var.organization_defaults.protect_release_tags
+  release_tag_patterns                     = var.organization_defaults.release_tag_patterns
 }
 
 run "secure_defaults" {
@@ -226,6 +248,27 @@ run "warn_without_two_factor" {
   }
 
   expect_failures = [check.two_factor_required]
+}
+
+run "warn_when_admins_can_delete_or_publish" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    existing = {
+      id                                 = 1
+      login                              = "my-org"
+      billing_email                      = "billing@example.com"
+      two_factor_requirement_enabled     = true
+      members_can_delete_repositories    = true
+      members_can_change_repo_visibility = true
+    }
+  }
+
+  expect_failures = [check.repositories_protected_from_their_admins]
 }
 
 run "teams" {

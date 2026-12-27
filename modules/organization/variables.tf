@@ -1,5 +1,6 @@
-# A variable with a default is not nullable, so passing null means "use the default".
-# The exceptions are variables where null has a meaning of its own.
+# The hardened defaults are in defaults.auto.tfvars. Settings without a default here must
+# be passed, so that none is left out of that file by accident. A default of null means
+# unset, which has a meaning of its own.
 
 ###############################################################################
 # Target organization
@@ -8,18 +9,20 @@
 variable "existing" {
   description = "The organization's current settings, as returned by GitHub's REST API. The caller must also import the settings."
   type = object({
-    id                             = number
-    login                          = string
-    billing_email                  = string
-    name                           = optional(string)
-    description                    = optional(string)
-    company                        = optional(string)
-    blog                           = optional(string)
-    email                          = optional(string)
-    location                       = optional(string)
-    twitter_username               = optional(string)
-    two_factor_requirement_enabled = optional(bool)
-    plan                           = optional(object({ name = string }))
+    id                                 = number
+    login                              = string
+    billing_email                      = string
+    name                               = optional(string)
+    description                        = optional(string)
+    company                            = optional(string)
+    blog                               = optional(string)
+    email                              = optional(string)
+    location                           = optional(string)
+    twitter_username                   = optional(string)
+    two_factor_requirement_enabled     = optional(bool)
+    members_can_delete_repositories    = optional(bool)
+    members_can_change_repo_visibility = optional(bool)
+    plan                               = optional(object({ name = string }))
   })
 }
 
@@ -156,63 +159,54 @@ variable "default_repository_permission" {
 variable "members_can_create_public_repositories" {
   description = "Members can create public repositories."
   type        = bool
-  default     = false
   nullable    = false
 }
 
 variable "members_can_create_private_repositories" {
   description = "Members can create private repositories. Without public repositories, this needs GitHub Enterprise Cloud."
   type        = bool
-  default     = false
   nullable    = false
 }
 
 variable "members_can_create_internal_repositories" {
   description = "Members can create internal repositories (GitHub Enterprise only)."
   type        = bool
-  default     = false
   nullable    = false
 }
 
 variable "members_can_create_public_pages" {
   description = "Members can publish public GitHub Pages sites."
   type        = bool
-  default     = false
   nullable    = false
 }
 
 variable "members_can_create_private_pages" {
   description = "Members can publish private GitHub Pages sites."
   type        = bool
-  default     = false
   nullable    = false
 }
 
 variable "members_can_fork_private_repositories" {
   description = "Members can fork private repositories."
   type        = bool
-  default     = false
   nullable    = false
 }
 
 variable "has_organization_projects" {
   description = "Enable projects for the organization."
   type        = bool
-  default     = true
   nullable    = false
 }
 
 variable "has_repository_projects" {
   description = "Allow projects in the organization's repositories."
   type        = bool
-  default     = true
   nullable    = false
 }
 
 variable "web_commit_signoff_required" {
   description = "Require sign-off on web-based commits in every repository (DCO projects)."
   type        = bool
-  default     = false
   nullable    = false
 }
 
@@ -223,21 +217,18 @@ variable "web_commit_signoff_required" {
 variable "restrict_actions_to_verified" {
   description = "Only allow GitHub-owned actions, verified Marketplace creators and allowed_actions_patterns."
   type        = bool
-  default     = true
   nullable    = false
 }
 
 variable "allowed_actions_patterns" {
   description = "Extra action patterns allowed when restrict_actions_to_verified = true."
   type        = list(string)
-  default     = []
   nullable    = false
 }
 
 variable "fork_pr_approval_policy" {
   description = "Whose fork pull requests need approval before workflows run (public repositories only, applied with the gh CLI)."
   type        = string
-  default     = "all_external_contributors"
   nullable    = false
 
   validation {
@@ -257,7 +248,6 @@ variable "fork_pr_approval_policy" {
 variable "enable_private_secret_scanning" {
   description = "New private and internal repositories start with secret scanning and push protection. Turns on GitHub Advanced Security for them, which uses paid licences."
   type        = bool
-  default     = false
   nullable    = false
 }
 
@@ -269,21 +259,18 @@ variable "enable_private_secret_scanning" {
 variable "protect_default_branches" {
   description = "Add a ruleset that blocks deleting and force-pushing default branches and requires a pull request."
   type        = bool
-  default     = false
   nullable    = false
 }
 
 variable "protect_release_tags" {
   description = "Add a tag ruleset preventing deletion or moving of release tags."
   type        = bool
-  default     = false
   nullable    = false
 }
 
 variable "release_tag_patterns" {
   description = "Tag patterns protected when protect_release_tags = true."
   type        = list(string)
-  default     = ["refs/tags/v*"]
   nullable    = false
 }
 

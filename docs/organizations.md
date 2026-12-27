@@ -46,6 +46,8 @@ terraform plan -var-file="owners/my-org.tfvars"
 terraform apply -var-file="owners/my-org.tfvars"
 ```
 
+[defaults.auto.tfvars](../defaults.auto.tfvars) shows what an organization gets if you
+set nothing but `default_repository_permission`; your file only needs what differs.
 [modules/organization/variables.tf](../modules/organization/variables.tf) describes
 the settings. In addition, `existing_ruleset_id` adopts an existing default-branch
 ruleset instead of adding a second one.
@@ -92,8 +94,13 @@ The rulesets need GitHub Team or Enterprise. The plan fails on GitHub Free. They
 cover every repository, including those not managed here, so they don't require
 status checks, CodeQL results or signed commits.
 
-Terraform warns when the organization doesn't require two-factor authentication
-(GitHub has no API to change that) and when it has only one owner.
+Terraform warns when:
+
+- the organization doesn't require two-factor authentication
+- members with admin access to a repository can delete it, or make it public
+- the organization has only one owner
+
+GitHub has no API to change the first two. Change them on GitHub, under Settings.
 
 Not managed: SSO, IP allow lists, webhooks, secrets, custom roles, runners, nested
 teams and team notification settings.
@@ -102,7 +109,7 @@ teams and team notification settings.
 
 GitHub refuses a list of allowed actions per repository when the organization
 restricts actions, which it does by default here. The organization's policy then
-applies, and the plan fails if a repository or `repository_defaults` sets
+applies, and the plan fails if a repository or `repository_overrides` sets
 `allowed_actions_patterns` or `restrict_actions_to_verified`. Move those patterns to
 `organization`.
 
