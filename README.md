@@ -327,7 +327,7 @@ These are the defaults for public repositories. Private ones get fewer, see
 |---|---|---|
 | General | visibility (required, no default), Issues ✔, Projects ✔, Wiki ✘, Discussions ✘ | `github_repository` |
 | Pull requests | squash merge only (title = PR title, message = PR body), auto-delete head branches, auto-merge allowed, "update branch" suggested | `github_repository` |
-| Ruleset *Protect main* (default branch) | block deletion and force push, require PR (0 approvals, squash only, resolved conversations, stale approvals dismissed), signed commits, linear history, no serious CodeQL alerts; opt-in: status checks from GitHub Actions on an up-to-date branch | `github_repository_ruleset` |
+| Ruleset *Protect main* (default branch) | block deletion and force push, require PR (0 approvals, only the merge methods above, resolved conversations, stale approvals dismissed), signed commits, linear history, no serious CodeQL alerts; opt-in: status checks from GitHub Actions on an up-to-date branch | `github_repository_ruleset` |
 | Ruleset *Protect release tags* | `v*` tags can't be deleted or moved | `github_repository_ruleset` |
 | Releases | immutable (tag and assets locked once published) | `terraform_data` + `gh api` |
 | Secret scanning | enabled + push protection | `github_repository` |
@@ -367,6 +367,10 @@ managed either.
    request where it isn't available. If it was on, turn it off on GitHub.
 5. **Environments: removing all reviewers.** If someone does that on GitHub, the provider
    doesn't notice. It does notice other changes to an environment.
+6. **Squash commit title and message without squash merging.** With
+   `allow_squash_merge = false`, the provider doesn't send `squash_merge_commit_title` and
+   `squash_merge_commit_message`, but still compares them. If every plan shows a change, set
+   both to the values that GitHub has.
 
 `archive_on_destroy = true` (default) means `terraform destroy` **archives**
 every managed repository and never deletes it. It does delete the managed
@@ -386,7 +390,7 @@ why the most important ones are what they are.
 | `strict_required_status_checks` | Required checks must have run against the latest base branch, which avoids "green PR, red main". `allow_update_branch` and `allow_auto_merge` keep it painless. |
 | `required_status_checks_integration_id` | Only GitHub Actions can report the required checks. Set `null` if another CI system reports them. |
 | `require_signed_commits` | Commits on `main` are verifiably authored (squash merges made in the UI are signed by GitHub). |
-| `require_linear_history` | Makes "no merge commits" an explicit rule instead of a side effect of squash-only. |
+| `require_linear_history` | Makes "no merge commits" an explicit rule instead of a side effect of squash-only. Turn it off to use `allow_merge_commit`. |
 | `require_code_scanning_results` | Blocks merges when CodeQL finds errors or high/critical security alerts. |
 | `protect_release_tags` | Release tags (`v*`) can't be deleted or moved. |
 | `enable_immutable_releases` | A published release's tag and assets can't be changed. Attach assets to a draft, then publish. |

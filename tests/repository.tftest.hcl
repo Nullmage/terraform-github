@@ -31,6 +31,12 @@ variables {
   enable_private_vulnerability_reporting = var.repository_defaults.enable_private_vulnerability_reporting
   enable_codeql_default_setup            = var.repository_defaults.enable_codeql_default_setup
   codeql_languages                       = var.repository_defaults.codeql_languages
+  allow_squash_merge                     = var.repository_defaults.allow_squash_merge
+  allow_merge_commit                     = var.repository_defaults.allow_merge_commit
+  allow_rebase_merge                     = var.repository_defaults.allow_rebase_merge
+  squash_merge_commit_title              = var.repository_defaults.squash_merge_commit_title
+  squash_merge_commit_message            = var.repository_defaults.squash_merge_commit_message
+  delete_branch_on_merge                 = var.repository_defaults.delete_branch_on_merge
   allow_auto_merge                       = var.repository_defaults.allow_auto_merge
   allow_update_branch                    = var.repository_defaults.allow_update_branch
   web_commit_signoff_required            = var.repository_defaults.web_commit_signoff_required
@@ -171,6 +177,108 @@ run "required_status_checks" {
     condition     = one(one(one(github_repository_ruleset.protect_main[0].rules).required_status_checks).required_check).context == "test" && one(one(one(github_repository_ruleset.protect_main[0].rules).required_status_checks).required_check).integration_id == 15368
     error_message = "The listed checks must be required, from GitHub Actions."
   }
+}
+
+run "squash_merge_only_by_default" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  assert {
+    condition     = github_repository.this.allow_squash_merge && !github_repository.this.allow_merge_commit && !github_repository.this.allow_rebase_merge && github_repository.this.delete_branch_on_merge
+    error_message = "Only squash merging must be allowed, and merged branches deleted, by default."
+  }
+
+  assert {
+    condition     = github_repository.this.squash_merge_commit_title == "PR_TITLE" && github_repository.this.squash_merge_commit_message == "PR_BODY"
+    error_message = "A squash merge must use the title and body of the pull request by default."
+  }
+
+  assert {
+    condition     = jsonencode(one(one(github_repository_ruleset.protect_main[0].rules).pull_request).allowed_merge_methods) == jsonencode(["squash"])
+    error_message = "The ruleset must only allow squash merging by default."
+  }
+}
+
+run "allow_rebase_merge" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    allow_rebase_merge = true
+  }
+
+  assert {
+    condition     = github_repository.this.allow_rebase_merge && jsonencode(one(one(github_repository_ruleset.protect_main[0].rules).pull_request).allowed_merge_methods) == jsonencode(["squash", "rebase"])
+    error_message = "The repository and its ruleset must allow the same merge methods."
+  }
+}
+
+run "allow_merge_commit" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    allow_squash_merge     = false
+    allow_merge_commit     = true
+    require_linear_history = false
+  }
+
+  assert {
+    condition     = github_repository.this.allow_merge_commit && !github_repository.this.allow_squash_merge && jsonencode(one(one(github_repository_ruleset.protect_main[0].rules).pull_request).allowed_merge_methods) == jsonencode(["merge"])
+    error_message = "The repository and its ruleset must allow the same merge methods."
+  }
+}
+
+run "reject_no_merge_method" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    allow_squash_merge = false
+  }
+
+  expect_failures = [var.allow_squash_merge]
+}
+
+run "reject_merge_commit_with_linear_history" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    allow_merge_commit = true
+  }
+
+  expect_failures = [var.allow_merge_commit]
+}
+
+run "reject_unknown_squash_commit_format" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    squash_merge_commit_title   = "PR_BODY"
+    squash_merge_commit_message = "PR_TITLE"
+  }
+
+  expect_failures = [var.squash_merge_commit_title, var.squash_merge_commit_message]
 }
 
 run "adopt_keeps_unset_descriptive_settings" {

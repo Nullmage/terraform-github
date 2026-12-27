@@ -20,7 +20,12 @@ resource "github_repository_ruleset" "protect_main" {
     required_linear_history = var.require_linear_history
 
     pull_request {
-      allowed_merge_methods             = ["squash"]
+      # What the repository allows, because a mismatch could block every PR.
+      allowed_merge_methods = compact([
+        var.allow_merge_commit ? "merge" : "",
+        var.allow_squash_merge ? "squash" : "",
+        var.allow_rebase_merge ? "rebase" : "",
+      ])
       required_approving_review_count   = var.required_approving_review_count
       dismiss_stale_reviews_on_push     = var.dismiss_stale_reviews_on_push
       require_code_owner_review         = var.require_code_owner_review

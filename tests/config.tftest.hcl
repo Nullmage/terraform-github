@@ -628,6 +628,23 @@ run "opt_in_to_paid_add_ons" {
   }
 }
 
+run "override_merge_methods" {
+  command = plan
+
+  variables {
+    repository_overrides = { allow_rebase_merge = true }
+    repositories = {
+      inherits = { visibility = "public" }
+      own      = { visibility = "public", allow_rebase_merge = false }
+    }
+  }
+
+  assert {
+    condition     = local.repositories["inherits"].allow_rebase_merge && !local.repositories["own"].allow_rebase_merge
+    error_message = "A repository's own merge methods must win over repository_overrides."
+  }
+}
+
 run "reject_unavailable_settings_on_free" {
   command = plan
 
