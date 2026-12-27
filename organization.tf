@@ -40,6 +40,10 @@ locals {
       fork_pr_approval_policy                  = string
       enable_private_secret_scanning           = bool
       protect_default_branches                 = bool
+      protect_default_branches_except          = list(string)
+      required_approving_review_count          = number
+      dismiss_stale_reviews_on_push            = bool
+      required_review_thread_resolution        = bool
       protect_release_tags                     = bool
       release_tag_patterns                     = list(string)
       members                                  = optional(map(string))
@@ -263,6 +267,10 @@ module "organization" {
   fork_pr_approval_policy                  = local.organization_settings.fork_pr_approval_policy
   enable_private_secret_scanning           = local.organization_settings.enable_private_secret_scanning
   protect_default_branches                 = local.organization_settings.protect_default_branches
+  protect_default_branches_except          = local.organization_settings.protect_default_branches_except
+  required_approving_review_count          = local.organization_settings.required_approving_review_count
+  dismiss_stale_reviews_on_push            = local.organization_settings.dismiss_stale_reviews_on_push
+  required_review_thread_resolution        = local.organization_settings.required_review_thread_resolution
   protect_release_tags                     = local.organization_settings.protect_release_tags
   release_tag_patterns                     = local.organization_settings.release_tag_patterns
   members                                  = local.organization_members

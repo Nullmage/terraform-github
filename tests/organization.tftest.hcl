@@ -45,6 +45,10 @@ variables {
   protect_default_branches                 = var.free_organization_defaults.protect_default_branches
   protect_release_tags                     = var.free_organization_defaults.protect_release_tags
   release_tag_patterns                     = var.organization_defaults.release_tag_patterns
+  protect_default_branches_except          = var.organization_defaults.protect_default_branches_except
+  required_approving_review_count          = var.organization_defaults.required_approving_review_count
+  dismiss_stale_reviews_on_push            = var.organization_defaults.dismiss_stale_reviews_on_push
+  required_review_thread_resolution        = var.organization_defaults.required_review_thread_resolution
 }
 
 run "secure_defaults" {
@@ -188,6 +192,67 @@ run "rulesets_on_team" {
     condition     = length(github_organization_ruleset.default_branches) == 1 && length(github_organization_ruleset.release_tags) == 1
     error_message = "Paid plans get the rulesets by default."
   }
+
+  assert {
+    condition = (
+      length(github_organization_ruleset.default_branches[0].conditions[0].repository_name[0].exclude) == 0 &&
+      github_organization_ruleset.default_branches[0].rules[0].pull_request[0].required_approving_review_count == 0 &&
+      github_organization_ruleset.default_branches[0].rules[0].pull_request[0].dismiss_stale_reviews_on_push &&
+      github_organization_ruleset.default_branches[0].rules[0].pull_request[0].required_review_thread_resolution
+    )
+    error_message = "By default, the ruleset covers every repository, dismisses stale approvals and requires resolved conversations, but no approvals."
+  }
+}
+
+run "default_branch_ruleset_settings" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    existing                          = merge(var.existing, { plan = { name = "team" } })
+    protect_default_branches          = true
+    protect_release_tags              = true
+    protect_default_branches_except   = ["legacy-*"]
+    required_approving_review_count   = 2
+    dismiss_stale_reviews_on_push     = false
+    required_review_thread_resolution = false
+  }
+
+  assert {
+    condition = (
+      github_organization_ruleset.default_branches[0].rules[0].pull_request[0].required_approving_review_count == 2 &&
+      !github_organization_ruleset.default_branches[0].rules[0].pull_request[0].dismiss_stale_reviews_on_push &&
+      !github_organization_ruleset.default_branches[0].rules[0].pull_request[0].required_review_thread_resolution
+    )
+    error_message = "The pull request settings must reach the ruleset."
+  }
+
+  assert {
+    condition     = join(",", github_organization_ruleset.default_branches[0].conditions[0].repository_name[0].exclude) == "legacy-*"
+    error_message = "The ruleset must leave out the listed repositories."
+  }
+
+  assert {
+    condition     = length(github_organization_ruleset.release_tags[0].conditions[0].repository_name[0].exclude) == 0
+    error_message = "Release tags stay protected in every repository."
+  }
+}
+
+run "reject_too_many_approvals" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    required_approving_review_count = 11
+  }
+
+  expect_failures = [var.required_approving_review_count]
 }
 
 run "warn_before_disabling_deploy_keys" {

@@ -120,7 +120,26 @@ status checks, CodeQL results or signed commits. Before the first apply:
 - If the organization already has a default-branch ruleset, set `existing_ruleset_id`
   (`gh api orgs/MY-ORG/rulesets`). Otherwise a second one is created next to it.
 
-To opt out, set `protect_default_branches = false` or `protect_release_tags = false` in
+If several rulesets cover a branch, GitHub applies the strictest rule of each kind. A
+repository can therefore require more than the organization, but not less: with
+`required_approving_review_count = 1` in `organization`, every repository needs an
+approval, whatever its own settings say. The same goes for `dismiss_stale_reviews_on_push`
+and `required_review_thread_resolution`.
+
+To leave repositories out of the default-branch ruleset, for example because a bot pushes
+directly, list their names or patterns:
+
+```hcl
+organization = {
+  default_repository_permission   = "none"
+  protect_default_branches_except = ["my-bot-repo", "legacy-*"]
+}
+```
+
+Their release tags stay protected. A repository that is managed here also has a ruleset of
+its own, which you turn off with `protect_default_branch = false` in the repository.
+
+To opt out for every repository, set `protect_default_branches = false` or `protect_release_tags = false` in
 `organization`.
 
 ### Deploy keys

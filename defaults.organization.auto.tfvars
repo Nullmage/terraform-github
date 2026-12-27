@@ -43,6 +43,12 @@ organization_defaults = {
   protect_release_tags     = true # no deleting or moving
   release_tag_patterns     = ["refs/tags/v*"]
 
+  # The ruleset for default branches. A repository can be stricter, but not less strict.
+  protect_default_branches_except   = []   # repositories it doesn't cover, such as ["legacy-*"]
+  required_approving_review_count   = 0    # 1 if every repository has 2+ maintainers
+  dismiss_stale_reviews_on_push     = true # an approval covers the code that is merged
+  required_review_thread_resolution = true # no open feedback is merged by accident
+
   # --- Security ------------------------------------------------------------------
   enable_private_secret_scanning = false # uses paid GitHub Advanced Security licences
 }

@@ -270,6 +270,35 @@ variable "protect_default_branches" {
   nullable    = false
 }
 
+variable "protect_default_branches_except" {
+  description = "Repositories that the default-branch ruleset doesn't cover, by name or pattern, such as legacy-*. Their release tags stay protected."
+  type        = list(string)
+  nullable    = false
+}
+
+variable "required_approving_review_count" {
+  description = "Number of approving reviews the default-branch ruleset requires (needs 2+ maintainers in every repository it covers)."
+  type        = number
+  nullable    = false
+
+  validation {
+    condition     = var.required_approving_review_count >= 0 && var.required_approving_review_count <= 10
+    error_message = "${var.existing.login}: required_approving_review_count must be between 0 and 10."
+  }
+}
+
+variable "dismiss_stale_reviews_on_push" {
+  description = "The default-branch ruleset dismisses approvals when new commits are pushed."
+  type        = bool
+  nullable    = false
+}
+
+variable "required_review_thread_resolution" {
+  description = "The default-branch ruleset requires all review conversations to be resolved before merging."
+  type        = bool
+  nullable    = false
+}
+
 variable "protect_release_tags" {
   description = "Add a tag ruleset preventing deletion or moving of release tags."
   type        = bool
