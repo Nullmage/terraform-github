@@ -45,6 +45,10 @@ variable "repository_defaults" {
   type = any
 }
 
+variable "environment_defaults" {
+  type = any
+}
+
 variable "organization_defaults" {
   type = any
 }
@@ -225,6 +229,11 @@ run "defaults_are_required" {
   assert {
     condition     = alltrue([for name in keys(var.repository_defaults) : !can(regex("(?m)^\\s*${name}\\s*=\\s*optional\\(", file("config.tf")))])
     error_message = "A setting in repository_defaults must not be optional() in config.tf, or leaving it out of defaults.auto.tfvars goes unnoticed."
+  }
+
+  assert {
+    condition     = alltrue([for name in keys(var.environment_defaults) : !can(regex("(?m)^\\s*${name}\\s*=\\s*optional\\(", file("config.tf")))])
+    error_message = "A setting in environment_defaults must not be optional() in config.tf, or leaving it out of defaults.auto.tfvars goes unnoticed."
   }
 
   assert {
@@ -557,7 +566,7 @@ run "defaults_on_free" {
   assert {
     condition = alltrue(flatten([
       for repository in ["closed", "internal"] : [
-        for name in keys(merge(var.private_repository_defaults, var.free_private_repository_defaults)) : !local.repositories[repository][name]
+        for name, value in merge(var.private_repository_defaults, var.free_private_repository_defaults) : jsonencode(local.repositories[repository][name]) == jsonencode(value)
       ]
     ]))
     error_message = "On GitHub Free, a private repository gets no features that are for public repositories only."
@@ -591,7 +600,7 @@ run "defaults_on_paid_plans" {
   }
 
   assert {
-    condition     = alltrue([for name in keys(var.free_private_repository_defaults) : local.repositories["closed"][name]])
+    condition     = alltrue([for name, value in var.free_private_repository_defaults : local.repositories["closed"][name] if can(tobool(value))])
     error_message = "A paid plan has rulesets and auto-merge for private repositories."
   }
 
@@ -710,4 +719,251 @@ run "warn_about_outdated_subscription" {
   }
 
   expect_failures = [check.subscription_is_current]
+}
+
+run "layer_environment_settings" {
+  command = plan
+
+  variables {
+    subscription         = "team"
+    repository_overrides = { environments = { staging = { variables = { region = "eu" } } } }
+    repositories = {
+      inherits = { visibility = "public" }
+      own      = { visibility = "public", environments = { production = { restrict_deployment_refs = false } } }
+      closed   = { visibility = "private" }
+      none     = { visibility = "private", environments = {} }
+    }
+  }
+
+  assert {
+    condition     = toset(keys(output.environments)) == toset(["inherits/staging", "own/production", "closed/staging"])
+    error_message = "A repository inherits the environments of repository_overrides, unless it sets its own."
+  }
+
+  assert {
+    condition     = local.environments["inherits/staging"].restrict_deployment_refs && !local.environments["own/production"].restrict_deployment_refs
+    error_message = "The defaults must fill in what the environment doesn't set."
+  }
+
+  assert {
+    condition     = !local.environments["inherits/staging"].can_admins_bypass && local.environments["closed/staging"].can_admins_bypass
+    error_message = "Below Enterprise, admins can always bypass the rules in a private repository."
+  }
+
+  assert {
+    condition     = local.environments["inherits/staging"].variables == { REGION = "eu" }
+    error_message = "Names of variables must be upper case."
+  }
+}
+
+run "reject_unknown_environment_settings" {
+  command = plan
+
+  variables {
+    repositories = {
+      typo = { visibility = "public", environments = { production = { reviewers = ["alice"] } } }
+    }
+  }
+
+  expect_failures = [data.github_repository.existing["typo"]]
+
+  assert {
+    condition     = local.unknown_repository_settings["typo"] == toset(["environments.production.reviewers"])
+    error_message = "The misspelled setting must be reported with its environment."
+  }
+}
+
+run "reject_private_environments_on_free" {
+  command = plan
+
+  variables {
+    repositories = {
+      closed = { visibility = "private", environments = { production = {} } }
+      open   = { visibility = "public", environments = { production = {} } }
+    }
+  }
+
+  expect_failures = [data.github_repository.existing["closed"]]
+
+  assert {
+    condition     = local.unavailable_repository_settings["closed"] == ["environments"] && length(local.unavailable_repository_settings["open"]) == 0
+    error_message = "GitHub Free only offers environments for public repositories."
+  }
+}
+
+run "reject_private_reviewers_below_enterprise" {
+  command = plan
+
+  variables {
+    subscription = "team"
+    repositories = {
+      closed = { visibility = "private", environments = { production = { reviewer_users = ["alice"], wait_timer = 0 } } }
+    }
+  }
+
+  override_data {
+    target = data.github_rest_api.reviewer_user["alice"]
+    values = { code = 200, body = "{\"id\": 1}" }
+  }
+
+  expect_failures = [data.github_repository.existing["closed"]]
+
+  assert {
+    condition     = local.unavailable_environment_settings["closed"] == ["environments.production.reviewer_users"]
+    error_message = "Only what GitHub doesn't offer must be reported."
+  }
+}
+
+run "private_reviewers_on_enterprise" {
+  command = plan
+
+  variables {
+    subscription = "enterprise"
+    repositories = {
+      closed = { visibility = "private", environments = { production = { reviewer_users = ["Alice", "alice"] } } }
+    }
+  }
+
+  override_data {
+    target = data.github_rest_api.reviewer_user["alice"]
+    values = { code = 200, body = "{\"id\": 1}" }
+  }
+
+  assert {
+    condition     = length(local.environments["closed/production"].reviewer_users) == 1 && !local.environments["closed/production"].can_admins_bypass
+    error_message = "Enterprise has every protection rule for private repositories."
+  }
+}
+
+run "reject_unknown_reviewers" {
+  command = plan
+
+  variables {
+    repositories = {
+      my-repo = { visibility = "public", environments = { production = { reviewer_users = ["nobody"], reviewer_teams = ["no-team"] } } }
+    }
+  }
+
+  override_data {
+    target = data.github_rest_api.reviewer_user["nobody"]
+    values = { code = 404, body = "{\"message\": \"Not Found\"}" }
+  }
+
+  override_data {
+    target = data.github_rest_api.reviewer_team["no-team"]
+    values = { code = 404, body = "{\"message\": \"Not Found\"}" }
+  }
+
+  expect_failures = [data.github_rest_api.reviewer_user["nobody"], data.github_rest_api.reviewer_team["no-team"]]
+}
+
+# platform is created in the same apply, so its ID isn't known yet.
+run "teams_as_reviewers" {
+  command = plan
+
+  variables {
+    organization = {
+      default_repository_permission = "none"
+      teams                         = { platform = { repositories = { my-repo = "pull" } } }
+    }
+    repositories = {
+      my-repo = { visibility = "public", environments = { production = { reviewer_teams = ["platform", "Other Team"] } } }
+    }
+  }
+
+  override_data {
+    target = data.github_rest_api.reviewer_team["Other Team"]
+    values = { code = 200, body = "{\"id\": 8}" }
+  }
+
+  assert {
+    condition     = local.unmanaged_reviewer_teams == toset(["Other Team"]) && data.github_rest_api.reviewer_team["Other Team"].endpoint == "orgs/my-org/teams/other-team"
+    error_message = "Only teams that aren't managed here must be looked up."
+  }
+}
+
+run "adopt_environment" {
+  command = plan
+
+  variables {
+    repositories = {
+      my-repo = {
+        visibility = "public"
+        environments = {
+          "eu: a/b" = {
+            deployment_branch_patterns = ["~DEFAULT_BRANCH", "new", "v*"]
+            deployment_tag_patterns    = ["v*"]
+            variables                  = { region = "eu", new = "1" }
+          }
+        }
+      }
+    }
+  }
+
+  override_data {
+    target = data.github_repository.existing["my-repo"]
+    values = { repo_id = 1, visibility = "public", topics = [], default_branch = "trunk" }
+  }
+
+  override_data {
+    target = data.github_rest_api.environment["my-repo/eu: a/b"]
+    values = { code = 200, body = "{}" }
+  }
+
+  # A branch and a tag pattern can have the same name.
+  override_data {
+    target = data.github_rest_api.deployment_policies["my-repo/eu: a/b"]
+    values = { code = 200, body = "{\"branch_policies\": [{\"id\": 5, \"name\": \"trunk\", \"type\": \"branch\"}, {\"id\": 6, \"name\": \"v*\", \"type\": \"tag\"}, {\"id\": 7, \"name\": \"v*\", \"type\": \"branch\"}]}" }
+  }
+
+  override_data {
+    target = data.github_rest_api.environment_variable["my-repo/eu: a/b/REGION"]
+    values = { code = 200, body = "{}" }
+  }
+
+  override_resource {
+    target = module.repositories["my-repo"].github_repository.this
+    values = { repo_id = 1, full_name = "my-org/my-repo" }
+  }
+
+  override_resource {
+    target = module.environments["my-repo/eu: a/b"].github_repository_environment.this
+    values = { id = "adopted" }
+  }
+
+  override_resource {
+    target = module.environments["my-repo/eu: a/b"].github_repository_environment_deployment_policy.this["branch:~DEFAULT_BRANCH"]
+    values = { policy_id = 5 }
+  }
+
+  override_resource {
+    target = module.environments["my-repo/eu: a/b"].github_repository_environment_deployment_policy.this["branch:v*"]
+    values = { policy_id = 7 }
+  }
+
+  override_resource {
+    target = module.environments["my-repo/eu: a/b"].github_repository_environment_deployment_policy.this["tag:v*"]
+    values = { policy_id = 6 }
+  }
+
+  override_resource {
+    target = module.environments["my-repo/eu: a/b"].github_actions_environment_variable.this["REGION"]
+    values = { id = "adopted" }
+  }
+
+  assert {
+    condition     = data.github_rest_api.environment["my-repo/eu: a/b"].endpoint == "repos/my-org/my-repo/environments/eu%3A%20a%2Fb"
+    error_message = "The name must be encoded for a URL path."
+  }
+
+  # Only an imported resource has this value while planning.
+  assert {
+    condition     = output.environments["my-repo/eu: a/b"].id == "adopted" && local.environments["my-repo/eu: a/b"].import_id == "my-repo:eu?? a/b"
+    error_message = "An existing environment must be adopted."
+  }
+
+  assert {
+    condition     = { for policy in values(local.adopted_deployment_policies) : policy.policy => policy.id } == { "branch:~DEFAULT_BRANCH" = 5, "branch:v*" = 7, "tag:v*" = 6 }
+    error_message = "Existing patterns must be adopted by name and type."
+  }
 }

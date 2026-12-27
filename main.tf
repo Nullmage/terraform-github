@@ -18,6 +18,11 @@ data "github_repository" "existing" {
     }
 
     precondition {
+      condition     = length(local.unavailable_environment_settings[each.key]) == 0
+      error_message = "${each.key}: for private and internal repositories, GitHub only offers these settings on Enterprise: ${join(", ", local.unavailable_environment_settings[each.key])}. Remove them from the repository and from repository_overrides."
+    }
+
+    precondition {
       condition     = local.repositories[each.key].existing_ruleset_id == null || local.repositories[each.key].protect_default_branch
       error_message = "${each.key}: existing_ruleset_id needs protect_default_branch, which is off. Remove existing_ruleset_id, or turn protect_default_branch on."
     }
@@ -43,6 +48,11 @@ import {
   for_each = { for name, settings in local.repositories : name => settings.existing_ruleset_id if settings.existing_ruleset_id != null && settings.protect_default_branch }
   to       = module.repositories[each.key].github_repository_ruleset.protect_main[0]
   id       = "${each.key}:${each.value}"
+}
+
+locals {
+  # Only known once the repository exists, so whatever uses it waits for that.
+  repository_names = { for name, repository in module.repositories : name => basename(repository.full_name) }
 }
 
 module "repositories" {

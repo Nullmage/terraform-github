@@ -20,9 +20,19 @@ A person who belongs to an **organization**, with the role admin or member. An
 admin is also called an organization owner on GitHub.
 _Avoid_: User, collaborator
 
+**Environment**:
+A deployment target of one repository, such as production, with rules for who and what may
+deploy to it, and its own secrets and variables.
+_Avoid_: Stage, deployment
+
+**Reviewer**:
+A user or team that can approve a deployment to an **environment**. Not someone who reviews
+a pull request.
+_Avoid_: Approver
+
 **Adopt**:
 To bring something that already exists on GitHub, such as a repository, an
-**organization** or a team, under management.
+**environment**, an **organization** or a team, under management.
 _Avoid_: Import, take over
 
 **Descriptive setting**:

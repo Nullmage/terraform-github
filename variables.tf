@@ -66,6 +66,18 @@ variable "free_private_repository_defaults" {
   }
 }
 
+variable "environment_defaults" {
+  description = "Settings for every environment of a repository, unless the environment sets them. Set in defaults.auto.tfvars."
+  type        = any
+  nullable    = false
+}
+
+variable "private_environment_defaults" {
+  description = "Exceptions to var.environment_defaults for environments of private and internal repositories where GitHub only offers these settings on Enterprise. Set in defaults.auto.tfvars."
+  type        = any
+  nullable    = false
+}
+
 variable "organization_defaults" {
   description = "Settings for the organization, unless var.organization sets them. Set in defaults.auto.tfvars."
   type        = any
@@ -79,7 +91,7 @@ variable "free_organization_defaults" {
 }
 
 variable "repositories" {
-  description = "Settings of each managed repository, by name. modules/repository/variables.tf describes them. In addition, existing_ruleset_id is the ID of an existing branch ruleset to adopt."
+  description = "Settings of each managed repository, by name. modules/repository/variables.tf describes them. In addition, existing_ruleset_id is the ID of an existing branch ruleset to adopt, and environments has the settings of each deployment environment, by name. modules/environment/variables.tf describes those, with logins and team names in reviewer_users and reviewer_teams instead of IDs."
   type        = any
   default     = {}
   nullable    = false

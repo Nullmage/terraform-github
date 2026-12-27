@@ -7,8 +7,9 @@
 # Every setting is described in the module's variables.tf. The commented ones have no
 # default.
 #
-# repository_defaults and organization_defaults list every setting. The other blocks are
-# exceptions, for what GitHub doesn't offer for private repositories or on GitHub Free.
+# repository_defaults, environment_defaults and organization_defaults list every setting.
+# The other blocks are exceptions, for what GitHub doesn't offer for private repositories or on
+# GitHub Free.
 
 repository_defaults = {
   # visibility: must be set for each repository, so that adopting one never changes
@@ -69,6 +70,9 @@ repository_defaults = {
   fork_pr_approval_policy      = "all_external_contributors" # fork PRs need approval to run workflows
   require_actions_lockfile     = false                       # true once the repository has a lockfile
 
+  # --- Deployment environments: each one gets environment_defaults below ----------
+  environments = {}
+
   # --- Terraform only ------------------------------------------------------------
   archive_on_destroy = true # never delete a repository
 }
@@ -83,11 +87,40 @@ private_repository_defaults = {
 }
 
 # Private repositories on GitHub Free, in addition. The plan fails if one of these is
-# turned on there.
+# changed there.
 free_private_repository_defaults = {
   protect_default_branch = false
   protect_release_tags   = false
   allow_auto_merge       = false
+  environments           = {}
+}
+
+# Every environment in environments, see modules/environment/variables.tf.
+environment_defaults = {
+  # --- Which branches and tags may deploy ----------------------------------------
+  restrict_deployment_refs   = true # off lets every branch deploy, and use the secrets
+  deployment_branch_patterns = ["~DEFAULT_BRANCH"]
+  deployment_tag_patterns    = [] # ["v*"] to deploy from release tags
+
+  # --- Approval: one reviewer is enough, at most 6 -------------------------------
+  reviewer_users      = []
+  reviewer_teams      = []    # organizations only
+  prevent_self_review = false # true with 2+ maintainers: nobody approves a deployment they started
+
+  # --- Other ---------------------------------------------------------------------
+  can_admins_bypass = false
+  wait_timer        = 0  # minutes
+  variables         = {} # not for secrets
+}
+
+# Private and internal repositories on every plan but Enterprise. The plan fails if one of
+# these is changed there.
+private_environment_defaults = {
+  reviewer_users      = []
+  reviewer_teams      = []
+  prevent_self_review = false
+  can_admins_bypass   = true
+  wait_timer          = 0
 }
 
 organization_defaults = {
