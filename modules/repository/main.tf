@@ -66,7 +66,7 @@ resource "github_repository" "this" {
     }
   }
 
-  archive_on_destroy = var.archive_on_destroy
+  archive_on_destroy = !var.archive_on_destroy
 
   lifecycle {
     # Only meaningful at creation time; never force a diff on adopted repos.
