@@ -6,14 +6,10 @@ crash.log
 crash.*.log
 *.tfplan
 
-# Your own repository list (see README, Usage).
-/repos/
-
-# Your own organization settings, and other owners (see docs/organizations.md).
-/organization.yml
+# Your own repositories and organizations (see README, Usage).
 /owners/
 
-# Variables files, such as terraform.tfvars.
+# Other variables files, such as defaults.auto.tfvars.
 *.tfvars
 *.tfvars.json
 

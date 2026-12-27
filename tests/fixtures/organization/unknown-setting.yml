@@ -1,5 +1,0 @@
-default_repository_permission: none
-two_factor: true
-teams:
-  platform:
-    member: [alice]

@@ -6,7 +6,7 @@ locals {
 
 # On destroy the provider sets the billing email to email@example.com, hence
 # prevent_destroy. It also stops a plan that would remove the members and teams
-# because the organization file is gone.
+# because var.organization of the root module was removed.
 resource "github_organization_settings" "this" {
   # Descriptive settings: unset keeps whatever GitHub has.
   billing_email    = var.billing_email != null ? var.billing_email : var.existing.billing_email

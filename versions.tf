@@ -1,7 +1,6 @@
 terraform {
-  # 1.7+: `for_each` on `import` blocks (conditional adoption).
-  # 1.9+: required by modules/repository.
-  required_version = ">= 1.9"
+  # 1.15+: convert().
+  required_version = ">= 1.15"
 
   required_providers {
     github = {
@@ -22,7 +21,7 @@ terraform {
   #
   # cloud {
   #   organization = "my-org"
-  #   # A workspace is named after the GitHub owner it manages (see config.tf).
+  #   # A workspace is named after the GitHub owner it manages (see variables.tf).
   #   workspaces { tags = ["github"] }
   # }
 }

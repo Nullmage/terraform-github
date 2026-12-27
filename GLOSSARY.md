@@ -32,5 +32,5 @@ _Avoid_: Metadata, identity setting
 
 **Hardened default**:
 A setting applied to every managed repository and **organization**, including one
-that is **adopted**, unless its file opts out.
+that is **adopted**, unless its settings opt out.
 _Avoid_: Baseline, best practice

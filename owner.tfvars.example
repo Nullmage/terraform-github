@@ -1,0 +1,99 @@
+# Copy to owners/<owner>.tfvars and adjust (see README, Usage). Pass it with
+# -var-file, in the workspace named after the owner.
+
+# GitHub user or organization. Must be the name of the workspace.
+owner = "my-user-or-org"
+
+# --- Repositories --------------------------------------------------------------
+# All settings: modules/repository/variables.tf. An existing repository is adopted
+# (imported); a missing one is created. Removing or renaming one ARCHIVES it on
+# GitHub (see README).
+repositories = {
+  my-repo = {
+    # public, private or internal; must match an existing repository unless you
+    # want to change it
+    visibility = ""
+
+    # --- Adopting: existing branch ruleset ---
+    # Adopt it instead of creating a duplicate (gh api repos/OWNER/REPO/rulesets):
+    # existing_ruleset_id = 12345678
+
+    # --- Creating: start from the python-base template ---
+    # template_repository = {
+    #   owner      = "Nullmage"
+    #   repository = "python-base"
+    # }
+
+    # --- Descriptive settings (unset keeps what GitHub has) ---
+    # description  = "My project"
+    # homepage_url = "https://example.com"
+    # topics       = ["python"]
+
+    # --- With 2+ maintainers (off by default, see README) ---
+    # required_approving_review_count = 1
+    # require_last_push_approval      = true
+    # require_code_owner_review       = true # needs a CODEOWNERS file
+
+    # --- Opt out of a default ---
+    # No code in the repository yet:
+    # enable_codeql_default_setup   = false
+    # require_code_scanning_results = false
+    # No CI job called "check" yet:
+    # required_status_checks = []
+    # Third-party actions your workflows use (replaces the default list):
+    # allowed_actions_patterns = ["my-org/my-action@*"]
+
+    # --- After committing .github/workflows/actions.lock (see README) ---
+    # require_actions_lockfile = true
+  }
+}
+
+# --- Settings that every repository above inherits, unless it sets them itself --
+# repository_defaults = {
+#   allowed_actions_patterns = ["my-org/my-action@*"]
+# }
+
+# --- Organization (optional, see docs/organizations.md) ------------------------
+# All settings: modules/organization/variables.tf.
+# organization = {
+#   # What members can do in every repository without being given access: none,
+#   # read, write or admin. Lowering it can remove access to private repositories
+#   # and delete private forks.
+#   default_repository_permission = "none"
+#
+#   # --- Descriptive settings (unset keeps what GitHub has; can't be cleared here) ---
+#   # name          = "My organization"
+#   # description   = "What we do"
+#   # blog          = "https://example.com"
+#   # billing_email = "billing@example.com"
+#
+#   # --- Members (unset manages nobody) ---
+#   # Removing someone from this list removes them from the organization.
+#   # members = {
+#   #   alice = "admin"
+#   #   bob   = "member"
+#   # }
+#
+#   # --- Teams ---
+#   # Removing a team from this list deletes it on GitHub. If a team lists anyone,
+#   # everyone else is removed from it.
+#   # teams = {
+#   #   platform = {
+#   #     maintainers  = ["alice"]
+#   #     members      = ["bob"]
+#   #     repositories = { my-repo = "push" }
+#   #   }
+#   # }
+#
+#   # --- Opt out of a default ---
+#   # members_can_create_public_repositories  = true
+#   # members_can_create_private_repositories = true
+#   # Third-party actions your workflows use (replaces the default list):
+#   # allowed_actions_patterns = ["my-org/my-action@*"]
+#
+#   # --- Paid plans (off by default) ---
+#   # protect_default_branches       = true     # GitHub Team or Enterprise
+#   # existing_ruleset_id            = 12345678 # adopt a ruleset instead of adding a second one
+#   # protect_release_tags           = true     # GitHub Team or Enterprise
+#   # enable_private_secret_scanning = true     # uses paid GitHub Advanced Security licences
+# }
