@@ -478,9 +478,9 @@ full-length commit SHA yourself.
 
 | Label | Changes | Merged |
 |---|---|---|
-| `risk: green` | Under 50 lines, and only docs or new lines in `tests/`. Patch updates by Dependabot | By itself, after the review and CI |
+| `risk: green` | Under 50 lines, and only docs or new lines in `tests/`. Patch updates of the provider lock file by Dependabot | By itself, after the review and CI |
 | `risk: yellow` | Everything else. Minor updates by Dependabot | By you |
-| `risk: red` | Over 400 lines, or workflows, defaults, provider versions, or a module's rulesets, security, Actions policy, members or teams. Major updates by Dependabot | By you |
+| `risk: red` | Over 400 lines, or workflows, pre-commit hooks, defaults, provider versions, or a module's rulesets, security, Actions policy, members or teams. Major updates by Dependabot | By you |
 
 [risk.sh](.github/scripts/risk.sh) has the exact rules. Claude and later pushes can raise the
 level, but never lower it. You can undo that by changing the label, but not go below what the
@@ -490,8 +490,8 @@ script computes.
   one is wrong, say why when you resolve it, and correct [REVIEW.md](REVIEW.md).
 - **After a push**, Claude doesn't review again and a green PR no longer merges by itself. Add
   the label `claude-review` for both. Updating the branch from `main` is also a push.
-- **Patch updates by Dependabot** merge without anyone looking at them, also those of the
-  pre-commit hooks, which run in CI. Updates of actions are always red.
+- **Patch updates by Dependabot** merge without anyone looking at them if they only change the
+  provider lock file. Updates of actions, pre-commit hooks and `versions.tf` are always red.
 - **PRs from forks** get no label and no review. Dependabot's are only reviewed if you add
   `claude-review`.
 

@@ -66,7 +66,10 @@ classify() {
 
   if [[ -z $others ]]; then
     level=$(gh api --paginate "$repo/pulls/$pr/commits" --jq '.[].commit.message' | update_level)
-    if grep -q $'\t\.github/' <<<"$files"; then level=red; fi
+    # The update type replaces the size and file rules, except for the red files.
+    while IFS=$'\t' read -r deletions path; do
+      if [[ $(file_level "$path" "$deletions") == red ]]; then level=red; fi
+    done <<<"$files"
     echo "$level"
     return
   fi
