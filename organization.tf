@@ -2,12 +2,11 @@
 locals {
   manage_organization = var.organization != null
 
-  # Every setting an organization may have. null means the default in
-  # modules/organization/variables.tf. A new setting must also be passed to the
-  # module below.
+  # Every setting an organization may have. A new setting must also be passed to the
+  # module below, and added to defaults.auto.tfvars.
   organization_settings = convert(
     # merge() ignores null.
-    merge({}, var.organization),
+    merge(var.organization_defaults, var.organization),
     object({
       existing_ruleset_id                      = optional(number)
       billing_email                            = optional(string)
@@ -64,7 +63,7 @@ locals {
 
   # convert() drops these without an error. Rejected below.
   unknown_organization_settings = concat(
-    tolist(setsubtract(keys(merge({}, var.organization)), keys(local.organization_settings))),
+    tolist(setsubtract(keys(merge(var.organization_defaults, var.organization)), keys(local.organization_settings))),
     flatten([
       for name, settings in merge({}, try(var.organization.teams, {})) : [
         for key in setsubtract(keys(settings), keys(local.organization_settings.teams[name])) : "teams.${name}.${key}"
@@ -91,7 +90,7 @@ data "github_rest_api" "organization" {
   lifecycle {
     precondition {
       condition     = length(local.unknown_organization_settings) == 0
-      error_message = "Unknown settings in organization: ${join(", ", local.unknown_organization_settings)}."
+      error_message = "Unknown settings in organization or organization_defaults: ${join(", ", local.unknown_organization_settings)}."
     }
 
     postcondition {

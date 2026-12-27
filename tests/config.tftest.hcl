@@ -23,14 +23,23 @@ override_resource {
   values = { id = "my-org" }
 }
 
+# From defaults.auto.tfvars.
+variable "repository_defaults" {
+  type = any
+}
+
+variable "organization_defaults" {
+  type = any
+}
+
 variables {
   owner = "my-org"
   # Whichever workspace is selected while testing.
   workspace = "my-org"
   # Whatever a local *.auto.tfvars contains.
-  repositories        = {}
-  repository_defaults = {}
-  organization        = null
+  repositories         = {}
+  repository_overrides = {}
+  organization         = null
 }
 
 run "load_repositories" {
@@ -92,11 +101,12 @@ run "load_repositories" {
   }
 }
 
-run "inherit_repository_defaults" {
+run "layer_repository_settings" {
   command = plan
 
   variables {
-    repository_defaults = {
+    repository_defaults = merge(var.repository_defaults, { has_projects = false, has_wiki = false })
+    repository_overrides = {
       has_wiki               = true
       license_template       = "apache-2.0"
       required_status_checks = ["build", "test"]
@@ -104,7 +114,7 @@ run "inherit_repository_defaults" {
     repositories = {
       inherits  = { visibility = "public" }
       overrides = { visibility = "public", has_wiki = false, required_status_checks = ["lint"] }
-      resets    = { visibility = "public", has_wiki = null, license_template = null }
+      resets    = { visibility = "public", license_template = null }
     }
   }
 
@@ -123,10 +133,14 @@ run "inherit_repository_defaults" {
     error_message = "A repository's own settings must win, and lists must be replaced instead of combined."
   }
 
-  # The module turns null into its own default.
   assert {
-    condition     = local.repositories["resets"].has_wiki == null && local.repositories["resets"].license_template == null
-    error_message = "An explicit null must skip repository_defaults."
+    condition     = !local.repositories["inherits"].has_projects && local.repositories["inherits"].enable_secret_scanning
+    error_message = "Hardened defaults must fill in what neither the owner nor the repository sets."
+  }
+
+  assert {
+    condition     = local.repositories["resets"].license_template == null
+    error_message = "An explicit null must win over the defaults."
   }
 }
 
@@ -152,11 +166,11 @@ run "reject_unknown_settings" {
   }
 }
 
-run "reject_unknown_repository_defaults" {
+run "reject_unknown_repository_overrides" {
   command = plan
 
   variables {
-    repository_defaults = { has_wikis = true }
+    repository_overrides = { has_wikis = true }
     repositories = {
       inherits = { visibility = "private" }
     }
@@ -170,37 +184,79 @@ run "reject_unknown_repository_defaults" {
   expect_failures = [data.github_repository.existing["inherits"]]
 }
 
-run "reject_default_visibility" {
+run "reject_unknown_defaults" {
   command = plan
 
   variables {
-    repository_defaults = { visibility = "public" }
+    repository_defaults   = merge(var.repository_defaults, { has_wikis = true })
+    organization_defaults = merge(var.organization_defaults, { two_factor = true })
+    repositories          = { my-repo = { visibility = "public" } }
+    organization          = { default_repository_permission = "none" }
+  }
+
+  override_data {
+    target = data.github_repository.existing
+    values = { repo_id = null, visibility = null, topics = null }
+  }
+
+  expect_failures = [data.github_repository.existing["my-repo"], data.github_rest_api.organization[0]]
+}
+
+run "reject_visibility_in_defaults" {
+  command = plan
+
+  variables {
+    repository_defaults = merge(var.repository_defaults, { visibility = "public" })
+    repositories        = { my-repo = { visibility = "public" } }
   }
 
   expect_failures = [var.repository_defaults]
 }
 
-run "reject_default_ruleset" {
+run "reject_visibility_in_overrides" {
   command = plan
 
   variables {
-    repository_defaults = { existing_ruleset_id = 12345678 }
+    repositories         = { my-repo = { visibility = "public" } }
+    repository_overrides = { visibility = "public" }
   }
 
-  expect_failures = [var.repository_defaults]
+  expect_failures = [var.repository_overrides]
+}
+
+run "reject_ruleset_in_overrides" {
+  command = plan
+
+  variables {
+    repositories         = { my-repo = { visibility = "public" } }
+    repository_overrides = { existing_ruleset_id = 12345678 }
+  }
+
+  expect_failures = [var.repository_overrides]
 }
 
 run "reject_no_repositories" {
   command = plan
 
-  expect_failures = [output.repositories]
+  expect_failures = [var.repositories]
+}
+
+run "reject_missing_owner_file" {
+  command = plan
+
+  variables {
+    owner = null
+  }
+
+  expect_failures = [var.owner]
 }
 
 run "reject_workspace_of_another_owner" {
   command = plan
 
   variables {
-    workspace = "other-org"
+    workspace    = "other-org"
+    repositories = { my-repo = { visibility = "public" } }
   }
 
   expect_failures = [var.owner]
@@ -210,7 +266,8 @@ run "reject_default_workspace" {
   command = plan
 
   variables {
-    workspace = "default"
+    workspace    = "default"
+    repositories = { my-repo = { visibility = "public" } }
   }
 
   expect_failures = [var.owner]

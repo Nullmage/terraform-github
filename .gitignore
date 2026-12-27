@@ -9,9 +9,11 @@ crash.*.log
 # Your own repositories and organizations (see README, Usage).
 /owners/
 
-# Other variables files, such as defaults.auto.tfvars.
+# Other variables files.
 *.tfvars
 *.tfvars.json
+# The hardened defaults belong to this project.
+!/defaults.auto.tfvars
 
 # CLI override files
 override.tf

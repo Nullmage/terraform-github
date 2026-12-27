@@ -1,5 +1,7 @@
 # Copy to owners/<owner>.tfvars and adjust (see README, Usage). Pass it with
 # -var-file, in the workspace named after the owner.
+#
+# Only set what differs from the hardened defaults in defaults.auto.tfvars.
 
 # GitHub user or organization. Must be the name of the workspace.
 owner = "my-user-or-org"
@@ -52,8 +54,8 @@ repositories = {
   }
 }
 
-# --- Settings that every repository above inherits, unless it sets them itself --
-# repository_defaults = {
+# --- Overrides of the defaults for every repository above -----------------------
+# repository_overrides = {
 #   allowed_actions_patterns = ["my-org/my-action@*"]
 # }
 

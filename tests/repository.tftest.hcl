@@ -3,6 +3,11 @@
 
 mock_provider "github" {}
 
+# From defaults.auto.tfvars.
+variable "repository_defaults" {
+  type = any
+}
+
 variables {
   name       = "my-repo"
   visibility = "private"
@@ -12,6 +17,39 @@ variables {
     topics       = ["existing"]
     visibility   = "private"
   }
+
+  license_template                       = var.repository_defaults.license_template
+  is_template                            = var.repository_defaults.is_template
+  has_issues                             = var.repository_defaults.has_issues
+  has_projects                           = var.repository_defaults.has_projects
+  has_wiki                               = var.repository_defaults.has_wiki
+  has_discussions                        = var.repository_defaults.has_discussions
+  required_status_checks                 = var.repository_defaults.required_status_checks
+  required_status_checks_integration_id  = var.repository_defaults.required_status_checks_integration_id
+  enable_secret_scanning                 = var.repository_defaults.enable_secret_scanning
+  enable_private_vulnerability_reporting = var.repository_defaults.enable_private_vulnerability_reporting
+  enable_codeql_default_setup            = var.repository_defaults.enable_codeql_default_setup
+  codeql_languages                       = var.repository_defaults.codeql_languages
+  allow_auto_merge                       = var.repository_defaults.allow_auto_merge
+  allow_update_branch                    = var.repository_defaults.allow_update_branch
+  web_commit_signoff_required            = var.repository_defaults.web_commit_signoff_required
+  archive_on_destroy                     = var.repository_defaults.archive_on_destroy
+  required_approving_review_count        = var.repository_defaults.required_approving_review_count
+  dismiss_stale_reviews_on_push          = var.repository_defaults.dismiss_stale_reviews_on_push
+  require_last_push_approval             = var.repository_defaults.require_last_push_approval
+  required_review_thread_resolution      = var.repository_defaults.required_review_thread_resolution
+  require_code_owner_review              = var.repository_defaults.require_code_owner_review
+  strict_required_status_checks          = var.repository_defaults.strict_required_status_checks
+  require_signed_commits                 = var.repository_defaults.require_signed_commits
+  require_linear_history                 = var.repository_defaults.require_linear_history
+  require_code_scanning_results          = var.repository_defaults.require_code_scanning_results
+  protect_release_tags                   = var.repository_defaults.protect_release_tags
+  release_tag_patterns                   = var.repository_defaults.release_tag_patterns
+  restrict_actions_to_verified           = var.repository_defaults.restrict_actions_to_verified
+  allowed_actions_patterns               = var.repository_defaults.allowed_actions_patterns
+  fork_pr_approval_policy                = var.repository_defaults.fork_pr_approval_policy
+  enable_immutable_releases              = var.repository_defaults.enable_immutable_releases
+  require_actions_lockfile               = var.repository_defaults.require_actions_lockfile
 }
 
 run "create_missing_repository" {
@@ -83,36 +121,22 @@ run "visibility_must_be_set" {
   expect_failures = [var.visibility]
 }
 
-run "null_means_default" {
-  command = plan
-
-  module {
-    source = "./modules/repository"
-  }
-
-  variables {
-    has_issues       = null
-    has_wiki         = null
-    codeql_languages = null
-  }
-
-  assert {
-    condition     = github_repository.this.has_issues && !github_repository.this.has_wiki
-    error_message = "null must select the variable's default."
-  }
-
-  assert {
-    condition     = join(",", var.codeql_languages) == "actions"
-    error_message = "null must keep the default languages."
-  }
-}
-
 # Nothing may be assumed about the repository's CI.
 run "generic_defaults" {
   command = plan
 
   module {
     source = "./modules/repository"
+  }
+
+  assert {
+    condition     = github_repository.this.has_issues && !github_repository.this.has_wiki
+    error_message = "The features must follow the hardened defaults."
+  }
+
+  assert {
+    condition     = endswith(terraform_data.codeql_default_setup.triggers_replace[1], "query_suite=default -f languages[]=actions")
+    error_message = "CodeQL must only analyse the workflows by default."
   }
 
   assert {

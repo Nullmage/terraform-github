@@ -1,13 +1,13 @@
 # terraform-github
 
 Terraform configuration that applies secure, consistent settings to GitHub
-repositories.
-It can either **create** a new repository or **adopt** an existing one:
+repositories. It can either **create** a new repository or **adopt** an existing one:
 Terraform looks the repository up, and if it exists it is adopted, otherwise it
 is created.
 
-The defaults follow current [best practices](#best-practices). A repository opts
-out of a setting in its own configuration.
+The defaults follow current [best practices](#best-practices) and are all in one
+file, [defaults.auto.tfvars](defaults.auto.tfvars). A repository opts out of a
+setting in its own configuration.
 
 Optionally, it also manages an organization: settings, members, teams and more. See
 [docs/organizations.md](docs/organizations.md).
@@ -35,6 +35,7 @@ $env:GITHUB_TOKEN = gh auth token     # bash: export GITHUB_TOKEN="$(gh auth tok
 | Path | Contents |
 |---|---|
 | `*.tf` | Root module: checks the configuration, adopts what already exists and calls the modules |
+| [`defaults.auto.tfvars`](defaults.auto.tfvars) | The hardened defaults for repositories and organizations. Terraform loads it by itself |
 | [`modules/repository`](modules/repository) | Everything that is managed for one repository |
 | [`modules/organization`](modules/organization) | Everything that is managed for an organization (optional) |
 | `owners/` | Your configuration, one `.tfvars` file per owner (not in this git repository) |
@@ -59,9 +60,12 @@ terraform plan -var-file="owners/my-user.tfvars"
 terraform apply -var-file="owners/my-user.tfvars"
 ```
 
-The plan fails if the workspace and the file belong to different owners. Applying
-one owner's file to another owner's state would archive repositories.
+The plan fails if you forget `-var-file`, or if the workspace and the file belong to
+different owners. Applying one owner's file to another owner's state would archive
+repositories.
 
+[defaults.auto.tfvars](defaults.auto.tfvars) shows what a repository gets if you set
+nothing but its `visibility`. Your file only needs what differs.
 [modules/repository/variables.tf](modules/repository/variables.tf) describes the
 settings; `existing_ruleset_id` (see below) is the only one not listed there. The
 plan also fails on an unknown setting. Two mistakes are harder to spot:
@@ -82,11 +86,11 @@ they are duplicated.
 
 ### Share settings between repositories
 
-`repository_defaults` holds settings that every repository of the owner inherits:
+`repository_overrides` holds settings that every repository of the owner inherits:
 
 ```hcl
 # owners/my-user.tfvars
-repository_defaults = {
+repository_overrides = {
   has_wiki                 = true
   allowed_actions_patterns = ["my-org/my-action@*"]
 }
@@ -97,16 +101,18 @@ repositories = {
 }
 ```
 
-- A repository's own setting wins, then `repository_defaults`, then the default in
-  [modules/repository/variables.tf](modules/repository/variables.tf).
+- A repository's own setting wins, then `repository_overrides`, then
+  `repository_defaults` in [defaults.auto.tfvars](defaults.auto.tfvars).
 - Values are replaced as a whole. A repository that sets `allowed_actions_patterns`
   must list every pattern it needs.
-- `null` on a repository skips `repository_defaults`.
+- To inherit a setting, leave it out. `null` is only a value for `license_template` (no
+  licence) and `required_status_checks_integration_id` (any app). For most other
+  settings, it fails the plan.
 - `visibility` and `existing_ruleset_id` must be set for each repository.
+- Don't set `repository_defaults` in an owner's file. It would replace the whole list in
+  `defaults.auto.tfvars`, and the plan fails because settings are missing.
 
-To share defaults between owners, put `repository_defaults` in
-`defaults.auto.tfvars` in this directory, which Terraform loads by itself. An owner
-file that also sets `repository_defaults` replaces the shared ones entirely.
+Changing `defaults.auto.tfvars` changes the defaults for every owner.
 
 ### Adopt an existing repository
 
@@ -201,7 +207,7 @@ Earlier versions read `repos/<repository>.yml` and `organization.yml`, and used 
 3. These defaults are now empty or shorter. To keep the old ones, set them:
 
    ```hcl
-   repository_defaults = {
+   repository_overrides = {
      required_status_checks   = ["check"]
      codeql_languages         = ["actions", "python"]
      allowed_actions_patterns = ["astral-sh/setup-uv@*"]
@@ -259,6 +265,9 @@ managed either.
 every managed repository and never deletes it.
 
 ## Best practices
+
+[defaults.auto.tfvars](defaults.auto.tfvars) has the value of every setting. This is
+why the most important ones are what they are.
 
 ### On by default
 

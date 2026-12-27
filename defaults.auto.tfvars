@@ -1,0 +1,104 @@
+# The hardened defaults: what every repository and organization gets unless its own
+# settings say otherwise. Terraform loads this file by itself.
+#
+# Don't edit it for one owner. Override a setting in owners/<owner>.tfvars instead,
+# in repository_overrides, a repository or organization (see README).
+#
+# Every setting is described in the module's variables.tf. The commented ones have no
+# default.
+
+repository_defaults = {
+  # visibility: must be set for each repository, so that adopting one never changes
+  # it by accident.
+
+  # --- Descriptive settings: unset keeps what GitHub has -------------------------
+  # description, homepage_url, topics
+
+  # --- Creating a repository -----------------------------------------------------
+  # template_repository: unset creates the repository without a template.
+  license_template = "mit" # only without a template; null for none
+
+  # --- Features ------------------------------------------------------------------
+  is_template     = false
+  has_issues      = true
+  has_projects    = true
+  has_wiki        = false
+  has_discussions = false
+
+  # --- Pull requests (always squash merge only) ----------------------------------
+  allow_auto_merge    = true # merges as soon as the required checks pass
+  allow_update_branch = true # suggests updating a branch that is behind
+
+  # --- Default branch: always no deletion or force push, and changes by PR only --
+  # existing_ruleset_id: set it for a repository that already has a branch ruleset.
+  required_approving_review_count   = 0     # 1 with 2+ maintainers; you can't approve your own PR
+  dismiss_stale_reviews_on_push     = true  # an approval covers the code that is merged
+  required_review_thread_resolution = true  # no open feedback is merged by accident
+  require_last_push_approval        = false # true with 2+ maintainers
+  require_code_owner_review         = false # true with 2+ maintainers and a CODEOWNERS file
+  require_signed_commits            = true  # verified authorship
+  require_linear_history            = true  # no merge commits
+  web_commit_signoff_required       = false # true for projects that use the DCO
+
+  # --- Status checks -------------------------------------------------------------
+  required_status_checks                = []    # the CI jobs that must pass; differs per repository
+  strict_required_status_checks         = true  # they must run against the latest base branch
+  required_status_checks_integration_id = 15368 # only GitHub Actions can report them; null for any app
+
+  # --- Releases ------------------------------------------------------------------
+  protect_release_tags      = true # no deleting or moving
+  release_tag_patterns      = ["refs/tags/v*"]
+  enable_immutable_releases = true # locks the tag and assets once published
+
+  # --- Security ------------------------------------------------------------------
+  # secret_scanning_non_provider_patterns: unset leaves it unmanaged, because GitHub
+  # doesn't offer it everywhere.
+  enable_secret_scanning                 = true # with push protection
+  enable_private_vulnerability_reporting = true
+  enable_codeql_default_setup            = true
+  codeql_languages                       = ["actions"] # the workflows; add the languages of the code
+  require_code_scanning_results          = true        # no merging with serious CodeQL alerts
+
+  # --- GitHub Actions: always SHA pinning and a read-only workflow token ---------
+  restrict_actions_to_verified = true # only actions by GitHub, verified creators and the list below
+  allowed_actions_patterns     = []
+  fork_pr_approval_policy      = "all_external_contributors" # fork PRs need approval to run workflows
+  require_actions_lockfile     = false                       # true once the repository has a lockfile
+
+  # --- Terraform only ------------------------------------------------------------
+  archive_on_destroy = true # never delete a repository
+}
+
+organization_defaults = {
+  # default_repository_permission: must be set for each organization, because lowering
+  # it can remove members' access.
+
+  # --- Descriptive settings: unset keeps what GitHub has -------------------------
+  # billing_email, name, description, company, blog, email, location, twitter_username
+
+  # --- Members and teams: unset manages nobody -----------------------------------
+  # members, teams
+
+  # --- Member privileges ---------------------------------------------------------
+  members_can_create_public_repositories   = false
+  members_can_create_private_repositories  = false # true without public ones needs GitHub Enterprise Cloud
+  members_can_create_internal_repositories = false # GitHub Enterprise only
+  members_can_create_public_pages          = false
+  members_can_create_private_pages         = false
+  members_can_fork_private_repositories    = false
+  has_organization_projects                = true
+  has_repository_projects                  = true
+  web_commit_signoff_required              = false # true for projects that use the DCO
+
+  # --- GitHub Actions: always SHA pinning and a read-only workflow token ---------
+  restrict_actions_to_verified = true # only actions by GitHub, verified creators and the list below
+  allowed_actions_patterns     = []
+  fork_pr_approval_policy      = "all_external_contributors" # fork PRs need approval to run workflows
+
+  # --- Paid: off, because they need GitHub Team or Enterprise --------------------
+  # existing_ruleset_id: set it if there already is a default-branch ruleset.
+  enable_private_secret_scanning = false # uses paid GitHub Advanced Security licences
+  protect_default_branches       = false # covers every repository, also those not managed here
+  protect_release_tags           = false # covers every repository, also those not managed here
+  release_tag_patterns           = ["refs/tags/v*"]
+}

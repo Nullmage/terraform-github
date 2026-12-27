@@ -1,19 +1,14 @@
 locals {
-  # Every setting a repository may have. null means the default in
-  # modules/repository/variables.tf. A new setting must also be passed to the
-  # module in main.tf.
+  # What the owner sets for each repository, without the hardened defaults.
+  stated_repository_settings = {
+    for name, settings in var.repositories : name => merge(var.repository_overrides, settings)
+  }
+
+  # Every setting a repository may have. A new setting must also be passed to the
+  # module in main.tf, and added to defaults.auto.tfvars.
   repositories = {
-    for name, settings in var.repositories : name => convert(
-      merge(
-        # null has a meaning of its own for these two, so the module's defaults are
-        # repeated here.
-        {
-          license_template                      = "mit"
-          required_status_checks_integration_id = 15368
-        },
-        var.repository_defaults,
-        settings,
-      ),
+    for name, settings in local.stated_repository_settings : name => convert(
+      merge(var.repository_defaults, settings),
       object({
         existing_ruleset_id                    = optional(number)
         template_repository                    = optional(object({ owner = string, repository = string }))
@@ -60,7 +55,7 @@ locals {
 
   # convert() drops these without an error. Rejected in main.tf.
   unknown_repository_settings = {
-    for name, settings in var.repositories :
+    for name, settings in local.stated_repository_settings :
     name => setsubtract(keys(merge(var.repository_defaults, settings)), keys(local.repositories[name]))
   }
 }
