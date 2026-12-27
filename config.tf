@@ -93,6 +93,7 @@ locals {
         secret_scanning_non_provider_patterns   = optional(bool)
         restrict_actions_to_verified            = bool
         allowed_actions_patterns                = list(string)
+        allow_actions_to_create_and_approve_prs = bool
         fork_pr_approval_policy                 = string
         enable_immutable_releases               = bool
         require_actions_lockfile                = bool

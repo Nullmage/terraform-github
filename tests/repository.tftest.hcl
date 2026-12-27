@@ -57,6 +57,7 @@ variables {
   release_tag_patterns                    = var.repository_defaults.release_tag_patterns
   restrict_actions_to_verified            = var.repository_defaults.restrict_actions_to_verified
   allowed_actions_patterns                = var.repository_defaults.allowed_actions_patterns
+  allow_actions_to_create_and_approve_prs = var.repository_defaults.allow_actions_to_create_and_approve_prs
   fork_pr_approval_policy                 = var.repository_defaults.fork_pr_approval_policy
   enable_immutable_releases               = var.repository_defaults.enable_immutable_releases
   require_actions_lockfile                = var.repository_defaults.require_actions_lockfile
@@ -162,6 +163,28 @@ run "generic_defaults" {
   assert {
     condition     = one(github_actions_repository_permissions.this).allowed_actions == "selected" && length(one(one(github_actions_repository_permissions.this).allowed_actions_config).patterns_allowed) == 0
     error_message = "Actions must be restricted, without exceptions, by default."
+  }
+
+  assert {
+    condition     = !github_workflow_repository_permissions.this.can_approve_pull_request_reviews
+    error_message = "Workflows can't create or approve pull requests by default."
+  }
+}
+
+run "allow_actions_to_create_prs" {
+  command = plan
+
+  module {
+    source = "./modules/repository"
+  }
+
+  variables {
+    allow_actions_to_create_and_approve_prs = true
+  }
+
+  assert {
+    condition     = github_workflow_repository_permissions.this.can_approve_pull_request_reviews && github_workflow_repository_permissions.this.default_workflow_permissions == "read"
+    error_message = "Workflows must be able to create pull requests, with a token that stays read-only by default."
   }
 }
 

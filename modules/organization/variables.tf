@@ -234,6 +234,12 @@ variable "allowed_actions_patterns" {
   nullable    = false
 }
 
+variable "allow_actions_to_create_and_approve_prs" {
+  description = "Repositories may let their workflows create and approve pull requests with GITHUB_TOKEN. If this is false, no repository can."
+  type        = bool
+  nullable    = false
+}
+
 variable "fork_pr_approval_policy" {
   description = "Whose fork pull requests need approval before workflows run (public repositories only, applied with the gh CLI)."
   type        = string

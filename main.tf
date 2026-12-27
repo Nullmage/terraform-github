@@ -32,6 +32,12 @@ data "github_repository" "existing" {
       condition     = !local.organization_restricts_actions || length(setintersection(keys(local.stated_repository_settings[each.key]), ["restrict_actions_to_verified", "allowed_actions_patterns"])) == 0
       error_message = "${each.key}: ${var.owner} restricts actions for all its repositories. Remove restrict_actions_to_verified and allowed_actions_patterns from the repository and from repository_overrides, and set them in organization instead."
     }
+
+    # GitHub refuses this too.
+    precondition {
+      condition     = !local.manage_organization || local.organization_settings.allow_actions_to_create_and_approve_prs || !local.repositories[each.key].allow_actions_to_create_and_approve_prs
+      error_message = "${each.key}: ${var.owner} doesn't let workflows create and approve pull requests. Set allow_actions_to_create_and_approve_prs = true in organization too, or remove it from the repository and from repository_overrides."
+    }
   }
 }
 
@@ -113,4 +119,8 @@ module "repositories" {
   require_actions_lockfile                = each.value.require_actions_lockfile
 
   organization_restricts_actions = local.organization_restricts_actions
+
+  # The precondition above rejects a difference. This only applies the organization's
+  # setting first.
+  allow_actions_to_create_and_approve_prs = each.value.allow_actions_to_create_and_approve_prs && (local.manage_organization ? module.organization[0].allows_actions_to_create_and_approve_prs : true)
 }

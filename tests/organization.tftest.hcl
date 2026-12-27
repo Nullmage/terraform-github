@@ -40,6 +40,7 @@ variables {
   web_commit_signoff_required              = var.organization_defaults.web_commit_signoff_required
   restrict_actions_to_verified             = var.organization_defaults.restrict_actions_to_verified
   allowed_actions_patterns                 = var.organization_defaults.allowed_actions_patterns
+  allow_actions_to_create_and_approve_prs  = var.organization_defaults.allow_actions_to_create_and_approve_prs
   fork_pr_approval_policy                  = var.organization_defaults.fork_pr_approval_policy
   enable_private_secret_scanning           = var.organization_defaults.enable_private_secret_scanning
   protect_default_branches                 = var.free_organization_defaults.protect_default_branches
@@ -81,6 +82,23 @@ run "secure_defaults" {
   assert {
     condition     = strcontains(local.security_configuration_args["public"], "secret_scanning=enabled") && strcontains(local.security_configuration_args["private"], "secret_scanning=disabled")
     error_message = "Secret scanning is only on by default where it is free."
+  }
+}
+
+run "allow_actions_to_create_prs" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    allow_actions_to_create_and_approve_prs = true
+  }
+
+  assert {
+    condition     = github_actions_organization_workflow_permissions.this.can_approve_pull_request_reviews && github_actions_organization_workflow_permissions.this.default_workflow_permissions == "read"
+    error_message = "Workflows must be able to create pull requests, with a token that stays read-only by default."
   }
 }
 

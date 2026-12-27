@@ -33,9 +33,10 @@ organization_defaults = {
   deploy_keys_enabled                      = false # turning them off also disables the existing ones
 
   # --- GitHub Actions: always SHA pinning and a read-only workflow token ---------
-  restrict_actions_to_verified = true # only actions by GitHub, verified creators and the list below
-  allowed_actions_patterns     = []
-  fork_pr_approval_policy      = "all_external_contributors" # fork PRs need approval to run workflows
+  restrict_actions_to_verified            = true # only actions by GitHub, verified creators and the list below
+  allowed_actions_patterns                = []
+  fork_pr_approval_policy                 = "all_external_contributors" # fork PRs need approval to run workflows
+  allow_actions_to_create_and_approve_prs = false                       # true lets each repository decide
 
   # --- Rulesets for every repository, also those not managed here ----------------
   # existing_ruleset_id: set it if there already is a default-branch ruleset.
