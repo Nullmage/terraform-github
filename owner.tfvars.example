@@ -125,6 +125,8 @@ repositories = {
 #   # existing_ruleset_id      = 12345678 # adopt a ruleset instead of adding a second one
 #   # protect_default_branches = false
 #   # protect_release_tags     = false
+#   # protect_default_branches_except = ["legacy-*"] # repositories the ruleset doesn't cover
+#   # required_approving_review_count = 1            # with 2+ maintainers in every repository
 #
 #   # --- Paid add-on (off by default) ---
 #   # enable_private_secret_scanning = true # uses paid GitHub Advanced Security licences

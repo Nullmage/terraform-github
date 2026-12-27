@@ -14,7 +14,7 @@ resource "github_organization_ruleset" "default_branches" {
     }
     repository_name {
       include = ["~ALL"]
-      exclude = []
+      exclude = var.protect_default_branches_except
     }
   }
 
@@ -23,9 +23,9 @@ resource "github_organization_ruleset" "default_branches" {
     non_fast_forward = true
 
     pull_request {
-      required_approving_review_count   = 0
-      dismiss_stale_reviews_on_push     = true
-      required_review_thread_resolution = true
+      required_approving_review_count   = var.required_approving_review_count
+      dismiss_stale_reviews_on_push     = var.dismiss_stale_reviews_on_push
+      required_review_thread_resolution = var.required_review_thread_resolution
     }
   }
 
