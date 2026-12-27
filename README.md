@@ -262,9 +262,9 @@ Dependabot updates the lockfile in its own PRs. SHA pinning stays required.
   The state contains repository metadata and must not be lost.
 - Authenticate with a **GitHub App or fine-grained PAT** scoped to the target
   repos rather than a classic PAT.
-- **CI for the configuration**: `terraform fmt -check`, `terraform validate`,
-  `tflint --recursive` and `trivy config .` on every PR. Running `terraform plan` or `apply`
-  in CI also needs remote state and a checkout of your private `repos/` repository.
-- **Keep the provider current**: commit `.terraform.lock.hcl` and let
-  Dependabot (`package-ecosystem: terraform`) propose provider bumps. Newer
-  versions may add native support for the [Known gaps](#known-gaps).
+- **CI** runs the pre-commit hooks, including the tests, on every PR
+  ([ci.yml](.github/workflows/ci.yml)). It needs no secrets. Running `terraform plan` or
+  `apply` in CI would also need remote state and a checkout of your private `repos/`
+  repository.
+- **Keep the provider current**: Dependabot proposes provider bumps in
+  `.terraform.lock.hcl`. Newer versions may add native support for the [Known gaps](#known-gaps).
