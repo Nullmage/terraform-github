@@ -36,6 +36,9 @@ jobs:
       - name: Test the rules for merging pull requests
         run: bash .github/scripts/risk.test.sh
 
+      - name: Test posting pull request reviews
+        run: python3 .github/scripts/post_review_test.py -v
+
       - name: Install the provider
         run: terraform init -backend=false -lockfile=readonly
 
