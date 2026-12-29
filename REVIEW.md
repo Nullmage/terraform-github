@@ -1,6 +1,6 @@
 # Review instructions
 
-What the automated reviewer looks for when it reviews a pull request
+What Gemini or Claude looks for when reviewing a pull request
 ([pull-request.yml](.github/workflows/pull-request.yml)). Improve this file when a review
 misses something or reports something that isn't a problem.
 

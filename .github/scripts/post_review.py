@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Post an AI pull request review (inline comments + summary) via gh.
 
-Keeps GH_TOKEN isolated from the model invocation step: the reviewer writes
+Keeps GH_TOKEN isolated from the model invocation step: the AI review writes
 structured JSON to a file, and this script validates it, checks line numbers
 against the PR diff, posts resolvable inline comments, and posts the summary.
 """
@@ -17,29 +17,91 @@ from pathlib import Path
 from typing import Any
 
 VALID_RISKS = frozenset({"green", "yellow", "red"})
-HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 IMPORTANT_PREFIX_RE = re.compile(r"^\*\*Important:?\*\*:?\s*", re.IGNORECASE)
+SIMPLE_ESCAPES = {
+    "a": b"\a",
+    "b": b"\b",
+    "f": b"\f",
+    "n": b"\n",
+    "r": b"\r",
+    "t": b"\t",
+    "v": b"\v",
+    "\\": b"\\",
+    '"': b'"',
+}
 
 
 def unquote_git_path(raw: str) -> str:
-    """Decode a git diff path (stripping b/ prefix and C-style quotes if any)."""
+    """Decode a git diff path (stripping b/ prefix and C-style UTF-8 escapes)."""
     path = raw.rstrip("\r\n")
     if len(path) >= 2 and path[0] == '"' and path[-1] == '"':
-        # Git quotes paths with special characters using C-style escapes.
         inner = path[1:-1]
-        path = bytes(inner, "utf-8").decode("unicode_escape")
+        buf = bytearray()
+        i = 0
+        n = len(inner)
+        while i < n:
+            ch = inner[i]
+            if ch == "\\" and i + 1 < n:
+                nxt = inner[i + 1]
+                if nxt in SIMPLE_ESCAPES:
+                    buf.extend(SIMPLE_ESCAPES[nxt])
+                    i += 2
+                    continue
+                if i + 3 < n and all(c in "01234567" for c in inner[i + 1 : i + 4]):
+                    buf.append(int(inner[i + 1 : i + 4], 8))
+                    i += 4
+                    continue
+            buf.extend(ch.encode("utf-8"))
+            i += 1
+        path = buf.decode("utf-8", errors="surrogateescape")
     if path.startswith("b/"):
         path = path[2:]
     return path
 
 
 def parse_diff_lines(diff_text: str) -> dict[str, set[int]]:
-    """Return {path: set_of_right_side_line_numbers} from a unified=0 git diff."""
+    """Return {path: set_of_right_side_line_numbers} from a unified git diff."""
     valid: dict[str, set[int]] = {}
     current_path: str | None = None
+    expect_new_file = False
+    in_hunk = False
+    old_rem = 0
+    new_rem = 0
+    new_line = 0
 
     for line in diff_text.splitlines():
-        if line.startswith("+++ "):
+        if in_hunk:
+            if line.startswith(" "):
+                if current_path is not None:
+                    valid[current_path].add(new_line)
+                new_line += 1
+                old_rem -= 1
+                new_rem -= 1
+            elif line.startswith("+"):
+                if current_path is not None:
+                    valid[current_path].add(new_line)
+                new_line += 1
+                new_rem -= 1
+            elif line.startswith("-"):
+                old_rem -= 1
+            elif line.startswith("\\"):
+                pass
+            else:
+                in_hunk = False
+
+            if in_hunk and old_rem <= 0 and new_rem <= 0:
+                in_hunk = False
+            if in_hunk or line.startswith((" ", "+", "-", "\\")):
+                continue
+
+        if line.startswith("diff --git "):
+            current_path = None
+            expect_new_file = False
+        elif line.startswith("--- "):
+            expect_new_file = True
+        elif expect_new_file and line.startswith("+++ "):
+            expect_new_file = False
             target = line[4:].strip()
             if target == "/dev/null":
                 current_path = None
@@ -50,16 +112,16 @@ def parse_diff_lines(diff_text: str) -> dict[str, set[int]]:
             match = HUNK_RE.match(line)
             if not match:
                 continue
-            start = int(match.group(1))
-            count = int(match.group(2)) if match.group(2) is not None else 1
-            if count > 0:
-                valid[current_path].update(range(start, start + count))
+            old_rem = int(match.group(2)) if match.group(2) is not None else 1
+            new_line = int(match.group(3))
+            new_rem = int(match.group(4)) if match.group(4) is not None else 1
+            in_hunk = old_rem > 0 or new_rem > 0
 
     return valid
 
 
 def normalize_path(path: str) -> str:
-    """Normalize a repo-relative path reported by the reviewer."""
+    """Normalize a repo-relative path reported by the AI review."""
     cleaned = path.strip().replace("\\", "/")
     while cleaned.startswith("./"):
         cleaned = cleaned[2:]
@@ -88,7 +150,7 @@ def extract_review_payload(raw_data: Any) -> dict[str, Any]:
         status = raw_data.get("status")
         if status != "SUCCESS":
             error = raw_data.get("error") or f"review status was {status!r}"
-            raise ValueError(f"Reviewer run failed: {error}")
+            raise ValueError(f"AI review run failed: {error}")
 
     if "structured_output" in raw_data and raw_data["structured_output"] is not None:
         payload = raw_data["structured_output"]
@@ -99,7 +161,7 @@ def extract_review_payload(raw_data: Any) -> dict[str, Any]:
             payload = json.loads(raw_data["response"])
         except json.JSONDecodeError as exc:
             raise ValueError(
-                f"Reviewer output lacked structured_output and response was not JSON: {exc}"
+                f"Review output lacked structured_output and response was not JSON: {exc}"
             ) from exc
     else:
         raise ValueError("Review output is missing structured_output")
@@ -157,11 +219,11 @@ def extract_review_payload(raw_data: Any) -> dict[str, Any]:
 
 
 def get_diff_lines(rev_range: str, runner: Any = subprocess.run) -> dict[str, set[int]]:
-    """Run git diff --unified=0 on rev_range and return valid right-side lines."""
+    """Run git diff --unified=3 on rev_range and return valid right-side lines."""
     if not rev_range or rev_range.startswith("-"):
         raise ValueError(f"Invalid git revision range: {rev_range!r}")
     proc = runner(
-        ["git", "diff", "--unified=0", "--no-ext-diff", rev_range],
+        ["git", "-c", "core.quotePath=false", "diff", "--unified=3", "--no-ext-diff", rev_range],
         check=True,
         capture_output=True,
         text=True,
@@ -282,12 +344,21 @@ def post_review(
         else:
             fallback_findings.append(comment)
 
+    effective_risk = payload["risk"]
+    reason = payload["reason"]
+    if fallback_findings and effective_risk == "green":
+        effective_risk = "yellow"
+        reason = (
+            f"{reason} Raised from green to yellow because Important findings "
+            "could not be attached as blocking inline threads."
+        )
+
     comment_body = format_summary_comment(
         provider=provider,
         model=model,
         summary=payload["summary"],
-        risk=payload["risk"],
-        reason=payload["reason"],
+        risk=effective_risk,
+        reason=reason,
         round_num=round_num,
         head_sha=head_sha,
         fallback_findings=fallback_findings,
@@ -302,9 +373,9 @@ def post_review(
 
     if github_output:
         with open(github_output, "a", encoding="utf-8") as fh:
-            fh.write(f"level={payload['risk']}\n")
+            fh.write(f"level={effective_risk}\n")
 
-    return payload["risk"]
+    return effective_risk
 
 
 def main(argv: list[str]) -> int:

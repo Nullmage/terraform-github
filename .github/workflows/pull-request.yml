@@ -35,7 +35,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # The reviewer has only seen the commits before this push.
+      # Earlier AI reviews only covered the commits before this push.
       - name: Turn off auto-merge
         if: github.event.action == 'synchronize'
         run: bash .github/scripts/risk.sh stop-auto-merge "$PR"
@@ -81,7 +81,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The reviewer gets the PR's text and comments as files, so it needs no access to gh.
+      # The AI review step gets the PR's text and comments as files, so it needs no access to gh.
       # Anyone can comment on a public PR, so only comments by people with access are included.
       - name: Collect the context
         id: context
@@ -117,7 +117,7 @@ jobs:
 
           # Earlier summaries end with the commit that they reviewed.
           reviewed=$(jq -r 'select(.author == "github-actions[bot]") | .body
-            | capture("<!-- (?:ai|claude|gemini)-review (?<sha>[0-9a-f]{40}) -->").sha' review-context/comments.jsonl)
+            | capture("<!-- (?:ai|claude|gemini)-review (?<sha>[0-9a-f]{40}) -->\\s*$").sha' review-context/comments.jsonl)
           last=$(tail -n 1 <<< "$reviewed")
           round=$(($(grep -c . <<< "$reviewed" || true) + 1))
 
@@ -389,7 +389,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Raise the risk to the reviewer's level
+      - name: Raise the risk to the AI review level
         id: risk
         env:
           LEVEL: ${{ needs.review.outputs.level || needs.risk.outputs.level }}

@@ -66,7 +66,9 @@ person yellow 2 '1 README.md' '1 main.tf'
 person yellow 2 '1 .terraform.lock.hcl'
 for path in .github/workflows/ci.yml .github/scripts/risk.sh .pre-commit-config.yaml \
   CLAUDE.md docs/CLAUDE.md GEMINI.md docs/GEMINI.md AGENTS.md docs/AGENTS.md REVIEW.md \
-  .claude/settings.json .gemini/settings.json .agents/hooks.json \
+  .claude/settings.json docs/.claude/settings.json \
+  .gemini/settings.json docs/.gemini/settings.json \
+  .agents/hooks.json docs/.agents/hooks.json \
   defaults.repository.auto.tfvars providers.tf versions.tf modules/environment/versions.tf \
   modules/repository/rulesets.tf modules/repository/security.tf modules/repository/actions.tf \
   modules/organization/members.tf modules/organization/teams.tf; do
