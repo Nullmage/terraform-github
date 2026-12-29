@@ -23,7 +23,4 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 
-# Python bytecode from running local script tests
-__pycache__/
-
 # NOTE: .terraform.lock.hcl is intentionally committed.

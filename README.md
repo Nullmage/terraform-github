@@ -493,9 +493,9 @@ but not go below what the script computes.
 
 - **Important findings** are inline comments, which block merging until you resolve them. If
   one is wrong, say why when you resolve it, and correct [REVIEW.md](REVIEW.md). For Gemini,
-  [post_review.py](.github/scripts/post_review.py) posts them in a separate step so `GH_TOKEN`
-  is never exposed to the model; any finding outside the diff falls back to the summary comment
-  and raises a `green` PR to `yellow` so it cannot auto-merge unaddressed.
+  inline comments are posted in a separate step so `GH_TOKEN` is never exposed to the model;
+  any finding outside the diff falls back to the summary comment and raises a `green` PR to
+  `yellow` so it cannot auto-merge unaddressed.
 - **After a push**, the AI review doesn't run again and a green PR no longer merges by itself.
   Add the label `ai-review` for both. Updating the branch from `main` is also a push.
 - **Patch updates by Dependabot** merge without anyone looking at them if they only change the
