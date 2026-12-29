@@ -11,6 +11,7 @@ gh() {
     *"/commits "*) printf '%s' "$OTHERS" ;;
     *"--jq .additions + .deletions") echo "$LINES_CHANGED" ;;
     *"/labels --jq "*) printf '%b' "$LABELS" ;;
+    *"/rules/branches/"*) printf '%b' "$REQUIRED_CHECKS" ;;
     "pr view "*) echo "$ENABLED_BY" ;;
     "api "*"/labels -f "* | "api -X DELETE "* | "pr merge "*) echo "$*" >> "$CALLS" ;;
     *) echo "Unexpected call: gh $*" >&2; return 1 ;;
@@ -20,7 +21,7 @@ export -f gh
 
 CALLS=$(mktemp)
 trap 'rm -f "$CALLS"' EXIT
-export CALLS FILES='' MESSAGE='' OTHERS='' LINES_CHANGED=0 LABELS='' ENABLED_BY=''
+export CALLS FILES='' MESSAGE='' OTHERS='' LINES_CHANGED=0 LABELS='' ENABLED_BY='' REQUIRED_CHECKS=''
 failed=0
 
 expect() { # name, expected, actual
@@ -64,7 +65,7 @@ person red 401 '0 README.md'
 person yellow 2 '1 modules/repository/main.tf'
 person yellow 2 '1 README.md' '1 main.tf'
 person yellow 2 '1 .terraform.lock.hcl'
-for path in .github/workflows/ci.yml .github/scripts/risk.sh .pre-commit-config.yaml \
+for path in .github/workflows/ci.yml .github/scripts/risk.sh .github/review/agy-settings.json .pre-commit-config.yaml \
   CLAUDE.md docs/CLAUDE.md GEMINI.md docs/GEMINI.md AGENTS.md docs/AGENTS.md REVIEW.md \
   .claude/settings.json docs/.claude/settings.json \
   .gemini/settings.json docs/.gemini/settings.json \
@@ -117,5 +118,20 @@ raise red 'green red' yellow '' no
 
 if bash risk.sh raise 1 purple > /dev/null 2>&1; then accepted=yes; else accepted=no; fi
 expect 'raise to an unknown level is accepted' no "$accepted"
+
+: > "$CALLS"
+if REQUIRED_CHECKS=$'check\nrisk\n' bash risk.sh enable-auto-merge 1 main abc123 >/dev/null; then ok=yes; else ok=no; fi
+expect 'enable-auto-merge with check and risk succeeds' yes "$ok"
+expect 'enable-auto-merge calls gh pr merge' 'pr merge 1 --auto --squash --match-head-commit abc123' "$(cat "$CALLS")"
+
+: > "$CALLS"
+if REQUIRED_CHECKS=$'check\n' bash risk.sh enable-auto-merge 1 main abc123 >/dev/null 2>&1; then ok=yes; else ok=no; fi
+expect 'enable-auto-merge without risk fails' no "$ok"
+expect 'enable-auto-merge without risk does not merge' '' "$(cat "$CALLS")"
+
+: > "$CALLS"
+if REQUIRED_CHECKS=$'risk\n' bash risk.sh enable-auto-merge 1 main abc123 >/dev/null 2>&1; then ok=yes; else ok=no; fi
+expect 'enable-auto-merge without check fails' no "$ok"
+expect 'enable-auto-merge without check does not merge' '' "$(cat "$CALLS")"
 
 exit "$failed"

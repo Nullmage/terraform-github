@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# Helpers for the automated PR review job in pull-request.yml.
+#
+#   review.sh collect-context  validate review vars, fetch PR context and diffs
+#   review.sh install-agy      download and verify the pinned Antigravity CLI
+#   review.sh run-gemini       run Gemini review via agy (no GH_TOKEN)
+#   review.sh post             validate output and post inline/summary comments
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+review_dir="$(cd "$script_dir/../review" && pwd)"
+
+# Pinned from https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json
+AGY_URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz"
+AGY_SHA512="ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272"
+
+collect_context() {
+  local provider="${REVIEW_PROVIDER:-gemini}"
+  if [[ $provider != gemini && $provider != claude ]]; then
+    echo "::error::Unknown REVIEW_PROVIDER '$provider' (expected 'gemini' or 'claude')"
+    exit 1
+  fi
+
+  local model="${REVIEW_MODEL:-gemini-4-neon-high}"
+  local effort="${REVIEW_EFFORT:-}"
+  if [[ -n $effort && ! $effort =~ ^(low|medium|high|xhigh|max)$ ]]; then
+    echo "::error::Unknown REVIEW_EFFORT '$effort' (expected low, medium, high, xhigh, or max)"
+    exit 1
+  fi
+
+  mkdir -p review-context
+  local trusted='select(.user.login == "github-actions[bot]" or (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")))'
+  local api="repos/$GITHUB_REPOSITORY"
+  gh api "$api/pulls/$PR" --jq '"# \(.title)\n\n\(.body // "")"' > review-context/pull-request.md
+  gh api --paginate "$api/issues/$PR/comments" \
+    --jq ".[] | $trusted | {author: .user.login, body}" > review-context/comments.jsonl
+  gh api --paginate "$api/pulls/$PR/comments" \
+    --jq ".[] | $trusted | {id, in_reply_to_id, author: .user.login, path, line, body}" \
+    > review-context/inline-comments.jsonl
+
+  # Earlier summaries end with the commit that they reviewed.
+  local reviewed last round from new
+  reviewed=$(jq -r 'select(.author == "github-actions[bot]") | .body
+    | capture("<!-- (?:ai|claude|gemini)-review (?<sha>[0-9a-f]{40}) -->\\s*\\z").sha' review-context/comments.jsonl)
+  last=$(tail -n 1 <<< "$reviewed")
+  round=$(($(grep -c . <<< "$reviewed" || true) + 1))
+
+  # After a force push, the last reviewed commit may not be part of the PR any more.
+  from=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+  if [[ -n $last && $last != "$HEAD_SHA" ]] && git merge-base --is-ancestor "$last" "$HEAD_SHA"; then
+    new="$last..$HEAD_SHA"
+  else
+    new="$from..$HEAD_SHA"
+  fi
+  git diff --no-ext-diff "$from..$HEAD_SHA" > review-context/pr.diff
+  git diff --no-ext-diff "$new" > review-context/new.diff
+  git log --oneline "$from..$HEAD_SHA" > review-context/commits.txt
+  git ls-files > review-context/files.txt
+
+  {
+    echo "provider=$provider"
+    echo "model=$model"
+    echo "effort=$effort"
+    echo "range=$from..$HEAD_SHA"
+    echo "new=$new"
+    echo "round=$round"
+  } >> "$GITHUB_OUTPUT"
+}
+
+install_agy() {
+  local archive="$RUNNER_TEMP/agy.tar.gz"
+  local bin_dir="$RUNNER_TEMP/bin"
+  mkdir -p "$bin_dir"
+  curl -fsSL -o "$archive" "$AGY_URL"
+  printf '%s  %s\n' "$AGY_SHA512" "$archive" | sha512sum -c -
+  tar -xzf "$archive" -C "$RUNNER_TEMP" antigravity
+  mv "$RUNNER_TEMP/antigravity" "$bin_dir/agy"
+  chmod +x "$bin_dir/agy"
+  rm -f "$archive"
+  echo "$bin_dir" >> "$GITHUB_PATH"
+}
+
+run_gemini() {
+  if [[ -z "${GEMINI_API_KEY:-}" ]]; then
+    echo "::error::GEMINI_API_KEY secret is not set"
+    exit 1
+  fi
+
+  local prompt
+  prompt=$(cat <<EOF
+Review pull request #${PR} of ${GITHUB_REPOSITORY} by following \`REVIEW.md\`.
+
+- Whole PR diff: \`review-context/pr.diff\` (\`${RANGE}\`)
+- Unreviewed diff: \`review-context/new.diff\` (\`${NEW_RANGE}\`)
+- Commits: \`review-context/commits.txt\` | Files: \`review-context/files.txt\`
+- Title & description: \`review-context/pull-request.md\`
+- Earlier comments: \`review-context/comments.jsonl\` and \`review-context/inline-comments.jsonl\`
+- Review round: ${ROUND} | Risk level so far: ${RISK_LEVEL}
+
+You have read-only \`read_file\` access and no shell commands. Put Important findings in
+\`inline_comments\` (repo-relative \`path\`, 1-based \`line\` in the new file, \`body\`
+starting with \`**Important:**\`), or \`[]\` if none.
+EOF
+  )
+
+  local args=(
+    --no-server --disable-slash-commands --print-timeout 15m
+    --settings "$review_dir/agy-settings.json"
+    --model "$MODEL" --output-format json
+    --json-schema "$review_dir/review-schema.json"
+  )
+  if [[ -n "${EFFORT:-}" ]]; then args+=(--effort "$EFFORT"); fi
+
+  if ! agy "${args[@]}" -p "$prompt" > "$RUNNER_TEMP/review-output.json"; then
+    local err
+    err=$(jq -r '.error // empty' "$RUNNER_TEMP/review-output.json" 2>/dev/null || true)
+    if [[ -n "$err" ]]; then echo "::error::Gemini review failed: $err"; fi
+    exit 1
+  fi
+}
+
+post_review() {
+  local payload label heading
+  case "${PROVIDER:-}" in
+    gemini)
+      local out="$RUNNER_TEMP/review-output.json"
+      jq -e '.status == "SUCCESS" and (.structured_output | type == "object")' "$out" > /dev/null
+      payload=$(jq -c '.structured_output' "$out")
+      label="Gemini"
+      heading="Gemini — \`$MODEL\`"
+      ;;
+    claude)
+      payload="${CLAUDE_OUTPUT:-}"
+      label="Claude"
+      heading="Claude"
+      ;;
+    *)
+      echo "::error::Unknown PROVIDER '${PROVIDER:-}'"
+      exit 1
+      ;;
+  esac
+
+  local risk summary reason
+  risk=$(jq -er '.risk | select(IN("green", "yellow", "red"))' <<< "$payload")
+  summary=$(jq -er '.summary' <<< "$payload")
+  reason=$(jq -er '.reason' <<< "$payload")
+
+  local fallback="" important_re='^\*\*Important:?\*\*' item path line body
+  while IFS= read -r item; do
+    path=$(jq -r '.path | sub("^(\\./)+"; "")' <<< "$item")
+    line=$(jq -r '.line' <<< "$item")
+    body=$(jq -r '.body | gsub("^\\s+|\\s+$"; "")' <<< "$item")
+    [[ -n $body ]] || continue
+    if [[ ! $body =~ $important_re ]]; then body="**Important:** $body"; fi
+    if ! jq -nc --arg sha "$HEAD_SHA" --arg path "$path" --argjson line "$line" --arg body "$body" \
+      '{commit_id: $sha, side: "RIGHT", path: $path, line: $line, body: $body}' \
+      | gh api -X POST "repos/$GITHUB_REPOSITORY/pulls/$PR/comments" --input - --silent; then
+      fallback+=$'\n'"- \`$path:$line\` — $body"
+    fi
+  done < <(jq -c '.inline_comments // [] | .[]' <<< "$payload")
+
+  if [[ -n $fallback ]]; then
+    summary+=$'\n\n### Important findings outside the diff\n'"$fallback"
+    if [[ $risk == green ]]; then
+      risk=yellow
+      reason+=" Raised from green to yellow because an Important finding could not be posted inline."
+    fi
+  fi
+
+  printf '## AI review (%s)\n\n%s\n\n**Risk according to %s: %s.** %s\n\nRound %s, commit %s\n\n<!-- ai-review %s -->\n' \
+    "$heading" "$summary" "$label" "$risk" "$reason" "$ROUND" "$HEAD_SHA" "$HEAD_SHA" \
+    | gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file -
+  echo "level=$risk" >> "$GITHUB_OUTPUT"
+}
+
+case "${1:-}" in
+  collect-context) collect_context ;;
+  install-agy) install_agy ;;
+  run-gemini) run_gemini ;;
+  post) post_review ;;
+  *) sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac
