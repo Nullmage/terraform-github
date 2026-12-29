@@ -64,6 +64,9 @@ collect_context() {
     echo "range=$from..$HEAD_SHA"
     echo "new=$new"
     echo "round=$round"
+    # Claude posts its inline comments itself, so it doesn't return them.
+    echo "claude_schema=$(jq -c 'del(.properties.inline_comments) | .required -= ["inline_comments"]' \
+      "$review_dir/review-schema.json")"
   } >> "$GITHUB_OUTPUT"
 }
 
@@ -76,7 +79,6 @@ install_agy() {
   tar -xzf "$archive" -C "$RUNNER_TEMP" antigravity
   mv "$RUNNER_TEMP/antigravity" "$bin_dir/agy"
   chmod +x "$bin_dir/agy"
-  rm -f "$archive"
   echo "$bin_dir" >> "$GITHUB_PATH"
 }
 
@@ -120,19 +122,18 @@ EOF
 }
 
 post_review() {
-  local payload label heading
+  local payload label model=""
   case "${PROVIDER:-}" in
     gemini)
       local out="$RUNNER_TEMP/review-output.json"
       jq -e '.status == "SUCCESS" and (.structured_output | type == "object")' "$out" > /dev/null
       payload=$(jq -c '.structured_output' "$out")
       label="Gemini"
-      heading="Gemini — \`$MODEL\`"
+      model=" — \`$MODEL\`"
       ;;
     claude)
       payload="${CLAUDE_OUTPUT:-}"
       label="Claude"
-      heading="Claude"
       ;;
     *)
       echo "::error::Unknown PROVIDER '${PROVIDER:-}'"
@@ -145,19 +146,21 @@ post_review() {
   summary=$(jq -er '.summary' <<< "$payload")
   reason=$(jq -er '.reason' <<< "$payload")
 
-  local fallback="" important_re='^\*\*Important:?\*\*' item path line body
+  # Each item becomes the body of an API request. Not piped into the loop, so that an error
+  # in jq stops the script instead of losing findings.
+  local items item fallback=""
+  items=$(jq -c --arg sha "$HEAD_SHA" '.inline_comments // [] | .[]
+    | .path |= sub("^(\\./)+"; "")
+    | .body |= gsub("^\\s+|\\s+$"; "")
+    | select(.body != "")
+    | .body |= if test("^\\*\\*Important:?\\*\\*") then . else "**Important:** " + . end
+    | {commit_id: $sha, side: "RIGHT", path, line, body}' <<< "$payload")
   while IFS= read -r item; do
-    path=$(jq -r '.path | sub("^(\\./)+"; "")' <<< "$item")
-    line=$(jq -r '.line' <<< "$item")
-    body=$(jq -r '.body | gsub("^\\s+|\\s+$"; "")' <<< "$item")
-    [[ -n $body ]] || continue
-    if [[ ! $body =~ $important_re ]]; then body="**Important:** $body"; fi
-    if ! jq -nc --arg sha "$HEAD_SHA" --arg path "$path" --argjson line "$line" --arg body "$body" \
-      '{commit_id: $sha, side: "RIGHT", path: $path, line: $line, body: $body}' \
-      | gh api -X POST "repos/$GITHUB_REPOSITORY/pulls/$PR/comments" --input - --silent; then
-      fallback+=$'\n'"- \`$path:$line\` — $body"
+    [[ -n $item ]] || continue
+    if ! gh api -X POST "repos/$GITHUB_REPOSITORY/pulls/$PR/comments" --input - --silent <<< "$item"; then
+      fallback+=$'\n'$(jq -r '"- `\(.path):\(.line)` — \(.body)"' <<< "$item")
     fi
-  done < <(jq -c '.inline_comments // [] | .[]' <<< "$payload")
+  done <<< "$items"
 
   if [[ -n $fallback ]]; then
     summary+=$'\n\n### Important findings outside the diff\n'"$fallback"
@@ -168,7 +171,7 @@ post_review() {
   fi
 
   printf '## AI review (%s)\n\n%s\n\n**Risk according to %s: %s.** %s\n\nRound %s, commit %s\n\n<!-- ai-review %s -->\n' \
-    "$heading" "$summary" "$label" "$risk" "$reason" "$ROUND" "$HEAD_SHA" "$HEAD_SHA" \
+    "$label$model" "$summary" "$label" "$risk" "$reason" "$ROUND" "$HEAD_SHA" "$HEAD_SHA" \
     | gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file -
   echo "level=$risk" >> "$GITHUB_OUTPUT"
 }
@@ -178,5 +181,5 @@ case "${1:-}" in
   install-agy) install_agy ;;
   run-gemini) run_gemini ;;
   post) post_review ;;
-  *) sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

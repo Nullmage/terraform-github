@@ -3,6 +3,7 @@
 # return after --jq, so the jq filters themselves are not tested.
 set -euo pipefail
 cd "$(dirname "$0")"
+source ./test-helpers.sh
 
 gh() {
   case "$*" in
@@ -22,16 +23,6 @@ export -f gh
 CALLS=$(mktemp)
 trap 'rm -f "$CALLS"' EXIT
 export CALLS FILES='' MESSAGE='' OTHERS='' LINES_CHANGED=0 LABELS='' ENABLED_BY='' REQUIRED_CHECKS=''
-failed=0
-
-expect() { # name, expected, actual
-  if [[ $2 == "$3" ]]; then
-    echo "ok    $1"
-  else
-    echo "FAIL  $1: expected '$2', got '$3'"
-    failed=1
-  fi
-}
 
 # A person's PR. Arguments: expected level, changed lines, then "<deleted lines> <path>" each.
 person() {
@@ -116,22 +107,18 @@ raise red yellow red '' no
 raise yellow yellow yellow '' no
 raise red 'green red' yellow '' no
 
-if bash risk.sh raise 1 purple > /dev/null 2>&1; then accepted=yes; else accepted=no; fi
-expect 'raise to an unknown level is accepted' no "$accepted"
+expect 'raise to an unknown level is accepted' no "$(succeeds bash risk.sh raise 1 purple)"
 
-: > "$CALLS"
-if REQUIRED_CHECKS=$'check\nrisk\n' bash risk.sh enable-auto-merge 1 main abc123 >/dev/null; then ok=yes; else ok=no; fi
-expect 'enable-auto-merge with check and risk succeeds' yes "$ok"
-expect 'enable-auto-merge calls gh pr merge' 'pr merge 1 --auto --squash --match-head-commit abc123' "$(cat "$CALLS")"
+# Arguments: name, the required checks, whether it succeeds, and the expected merge call.
+enable_auto_merge() {
+  : > "$CALLS"
+  expect "enable-auto-merge $1 succeeds" "$3" \
+    "$(REQUIRED_CHECKS=$2 succeeds bash risk.sh enable-auto-merge 1 main abc123)"
+  expect "enable-auto-merge $1, merge call" "$4" "$(cat "$CALLS")"
+}
 
-: > "$CALLS"
-if REQUIRED_CHECKS=$'check\n' bash risk.sh enable-auto-merge 1 main abc123 >/dev/null 2>&1; then ok=yes; else ok=no; fi
-expect 'enable-auto-merge without risk fails' no "$ok"
-expect 'enable-auto-merge without risk does not merge' '' "$(cat "$CALLS")"
-
-: > "$CALLS"
-if REQUIRED_CHECKS=$'risk\n' bash risk.sh enable-auto-merge 1 main abc123 >/dev/null 2>&1; then ok=yes; else ok=no; fi
-expect 'enable-auto-merge without check fails' no "$ok"
-expect 'enable-auto-merge without check does not merge' '' "$(cat "$CALLS")"
+enable_auto_merge 'with check and risk' 'check\nrisk\n' yes 'pr merge 1 --auto --squash --match-head-commit abc123'
+enable_auto_merge 'without risk' 'check\n' no ''
+enable_auto_merge 'without check' 'risk\n' no ''
 
 exit "$failed"

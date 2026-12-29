@@ -138,5 +138,5 @@ case "${1:-}" in
   raise) raise "$2" "$3" ;;
   stop-auto-merge) stop_auto_merge "$2" ;;
   enable-auto-merge) enable_auto_merge "$2" "$3" "$4" ;;
-  *) sed -n '2,8s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
