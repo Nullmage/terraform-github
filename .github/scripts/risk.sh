@@ -28,8 +28,8 @@ highest() {
 # Arguments: path, deleted lines.
 file_level() {
   case "$1" in
-    # What runs in CI, instructs Claude, or sets the defaults, permissions and providers.
-    .github/* | .pre-commit-config.yaml | .claude/* | CLAUDE.md | */CLAUDE.md | REVIEW.md) echo red ;;
+    # What runs in CI, configures AI reviews, or sets the defaults, permissions and providers.
+    .github/* | .pre-commit-config.yaml | .claude/* | */.claude/* | CLAUDE.md | */CLAUDE.md | .gemini/* | */.gemini/* | GEMINI.md | */GEMINI.md | .agents/* | */.agents/* | AGENTS.md | */AGENTS.md | REVIEW.md) echo red ;;
     defaults.*.auto.tfvars | providers.tf | versions.tf | modules/*/versions.tf) echo red ;;
     modules/*/rulesets.tf | modules/*/security.tf | modules/*/actions.tf) echo red ;;
     modules/*/members.tf | modules/*/teams.tf) echo red ;;

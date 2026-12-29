@@ -44,7 +44,7 @@ $env:GITHUB_TOKEN = gh auth token     # bash: export GITHUB_TOKEN="$(gh auth tok
 | [`modules/repository`](modules/repository) | Everything that is managed for one repository |
 | [`modules/environment`](modules/environment) | Everything that is managed for one [deployment environment](#deployment-environments) (optional) |
 | [`modules/organization`](modules/organization) | Everything that is managed for an organization (optional) |
-| [`REVIEW.md`](REVIEW.md) | What Claude looks for in [pull request reviews](#pull-request-reviews) |
+| [`REVIEW.md`](REVIEW.md) | What Gemini or Claude looks for in [pull request reviews](#pull-request-reviews) |
 | `owners/` | Your configuration, one `.tfvars` file per owner (not in this git repository) |
 
 ## Usage
@@ -468,14 +468,17 @@ full-length commit SHA yourself.
   ([ci.yml](.github/workflows/ci.yml)). That workflow needs no secrets. Running `terraform plan` or
   `apply` in CI would also need remote state and a checkout of your private `owners/`
   repository.
-- **Claude reviews every PR**, see [below](#pull-request-reviews).
+- **Automated AI reviews run on every PR**, see [below](#pull-request-reviews).
 - **Keep the provider current**: Dependabot proposes provider bumps in
   `.terraform.lock.hcl`. Newer versions may add native support for the [Known gaps](#known-gaps).
 
 ### Pull request reviews
 
 [pull-request.yml](.github/workflows/pull-request.yml) labels each PR with its risk, and
-[Claude](https://code.claude.com/docs/en/github-actions) reviews it:
+reviews it with **Gemini 4 Neon** via the
+[Antigravity CLI (`agy`)](https://antigravity.google/docs/cli/headless) by default (or
+[Claude](https://code.claude.com/docs/en/github-actions) if `REVIEW_PROVIDER` is set to
+`claude`):
 
 | Label | Changes | Merged |
 |---|---|---|
@@ -484,25 +487,39 @@ full-length commit SHA yourself.
 | `risk: red` | Over 400 lines, or workflows, pre-commit hooks, defaults, provider versions, or a module's rulesets, security, Actions policy, members or teams. Major updates by Dependabot | By you |
 
 [risk.sh](.github/scripts/risk.sh) has the exact rules, and
-[risk.test.sh](.github/scripts/risk.test.sh) tests them in CI. Claude and later pushes can raise the
-level, but never lower it. You can undo that by changing the label, but not go below what the
-script computes.
+[risk.test.sh](.github/scripts/risk.test.sh) tests them in CI. Gemini, Claude and later
+pushes can raise the level, but never lower it. You can undo that by changing the label,
+but not go below what the script computes.
 
 - **Important findings** are inline comments, which block merging until you resolve them. If
-  one is wrong, say why when you resolve it, and correct [REVIEW.md](REVIEW.md).
-- **After a push**, Claude doesn't review again and a green PR no longer merges by itself. Add
-  the label `claude-review` for both. Updating the branch from `main` is also a push.
+  one is wrong, say why when you resolve it, and correct [REVIEW.md](REVIEW.md). For Gemini,
+  inline comments are posted in a separate step so `GH_TOKEN` is never exposed to the model;
+  any finding outside the diff falls back to the summary comment and raises a `green` PR to
+  `yellow` so it cannot auto-merge unaddressed.
+- **After a push**, the AI review doesn't run again and a green PR no longer merges by itself.
+  Add the label `ai-review` for both. Updating the branch from `main` is also a push.
 - **Patch updates by Dependabot** merge without anyone looking at them if they only change the
   provider lock file. Updates of actions, pre-commit hooks and `versions.tf` are always red.
 - **PRs from forks** get no label and no review. Dependabot's are only reviewed if you add
-  `claude-review`.
+  `ai-review`.
 
 To set it up:
 
-1. Run `claude setup-token` (needs a Claude subscription) and save the result with
-   `gh secret set CLAUDE_CODE_OAUTH_TOKEN`. It expires after a year. Reviews count towards
-   the limits of your subscription.
-2. Create the labels `risk: green`, `risk: yellow`, `risk: red` and `claude-review`.
+1. Configure credentials for your chosen provider:
+   - **Gemini (default):** create a Gemini API key in
+     [Google AI Studio](https://aistudio.google.com/apikey) on a paid-tier project (personal
+     Google AI Pro subscribers can claim monthly Developer Program credits in AI Studio;
+     `gemini-4-neon-high` requires a paid tier, and keys must not have IP restrictions because
+     GitHub Actions runners use dynamic IPs), then save it with `gh secret set GEMINI_API_KEY`.
+     Usage bills to the Gemini API / credits rather than your Antigravity subscription quota.
+     Optionally override the model or thinking effort with
+     `gh variable set REVIEW_MODEL --body gemini-helium-high` or
+     `gh variable set REVIEW_EFFORT --body xhigh` (default is `gemini-4-neon-high`).
+   - **Claude (opt-in):** run `gh variable set REVIEW_PROVIDER --body claude`, then run
+     `claude setup-token` (needs a Claude subscription) and save the result with
+     `gh secret set CLAUDE_CODE_OAUTH_TOKEN`. It expires after a year and reviews count towards
+     the limits of your subscription.
+2. Create the labels `risk: green`, `risk: yellow`, `risk: red` and `ai-review`.
 3. Set `required_status_checks = ["check", "risk"]` for the repository and apply.
 4. To let green PRs merge by themselves, run `gh variable set AUTO_MERGE_GREEN --body true`.
    Delete the variable to stop it.
