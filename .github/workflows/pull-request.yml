@@ -128,6 +128,9 @@ jobs:
           else
             new="$from..$HEAD_SHA"
           fi
+          git diff --no-ext-diff "$from..$HEAD_SHA" > review-context/pr.diff
+          git diff --no-ext-diff "$new" > review-context/new.diff
+          git ls-files > review-context/files.txt
           {
             echo "provider=$provider"
             echo "model=$model"
@@ -179,7 +182,7 @@ jobs:
           {
             "modelProvider": "gemini",
             "agentMode": "",
-            "toolPermission": "request-review",
+            "toolPermission": "proceed-in-sandbox",
             "enableTerminalSandbox": true,
             "allowNonWorkspaceAccess": false,
             "disableSlashCommands": true,
@@ -187,13 +190,34 @@ jobs:
               "allow": [
                 "command(git diff)",
                 "command(git log)",
-                "command(git show)"
+                "command(git show)",
+                "command(git status)",
+                "command(git ls-files)",
+                "command(ls)",
+                "command(find)",
+                "command(rg)",
+                "command(grep)",
+                "command(head)",
+                "command(tail)",
+                "command(wc)",
+                "command(cat)"
               ],
               "deny": [
                 "write_file(*)",
                 "read_url(*)",
                 "execute_url(*)",
-                "mcp(*)"
+                "mcp(*)",
+                "command(gh)",
+                "command(curl)",
+                "command(wget)",
+                "command(rm)",
+                "command(mv)",
+                "command(cp)",
+                "command(chmod)",
+                "command(git push)",
+                "command(git commit)",
+                "command(git checkout)",
+                "command(git reset)"
               ]
             }
           }
@@ -228,8 +252,9 @@ jobs:
           cat > "$RUNNER_TEMP/review-prompt.txt" <<EOF
           Review pull request #${PR} of ${GITHUB_REPOSITORY}.
 
-          - The whole PR: \`git diff ${RANGE}\`
-          - Not reviewed yet: \`git diff ${NEW_RANGE}\`
+          - The whole PR: \`review-context/pr.diff\` (or \`git diff ${RANGE}\`)
+          - Not reviewed yet: \`review-context/new.diff\` (or \`git diff ${NEW_RANGE}\`)
+          - Tracked files: \`review-context/files.txt\`
           - Review round: ${ROUND}
           - Risk level so far: ${RISK_LEVEL}
           - \`review-context/pull-request.md\`: the title and description
