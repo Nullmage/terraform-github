@@ -58,6 +58,7 @@ update_level() {
 
 classify() {
   local pr=$1 level=green files lines others path deletions
+  # shellcheck disable=SC2016 # $d is a jq variable
   files=$(gh api --paginate "$repo/pulls/$pr/files" \
     --jq '.[] | .deletions as $d | (.filename, .previous_filename // empty) | "\($d)\t\(.)"')
 

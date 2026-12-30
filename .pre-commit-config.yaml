@@ -4,7 +4,7 @@ minimum_pre_commit_version: "4.4.0"
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
@@ -13,6 +13,23 @@ repos:
       - id: check-merge-conflict
       - id: check-case-conflict
       - id: detect-private-key
+
+  # The workflows and their scripts handle the secrets and decide what merges by itself.
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # frozen: v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda # frozen: v0.12.0.1
+    hooks:
+      - id: shellcheck
+        args: [--external-sources, --source-path=SCRIPTDIR]
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: a8821fe59d8acea05adef9c37bbe982230518200 # frozen: v1.34.0
+    hooks:
+      - id: zizmor
 
   - repo: local
     hooks:

@@ -155,7 +155,9 @@ jobs:
 
   auto-merge:
     needs: [risk, review]
-    if: >-
+    # The actor alone could be spoofed, but the PR's author is checked too, and risk.sh
+    # verifies the commits.
+    if: >- # zizmor: ignore[bot-conditions]
       !cancelled() && needs.risk.result == 'success' &&
       (needs.review.result == 'success' ||
       (needs.review.result == 'skipped' && github.actor == 'dependabot[bot]' &&

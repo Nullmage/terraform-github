@@ -1,5 +1,5 @@
 # Shared by the *.test.sh files, which source it and end with: exit "$failed"
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034 # the test files use $failed
 failed=0
 
 expect() { # name, expected, actual
