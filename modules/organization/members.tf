@@ -18,8 +18,8 @@ resource "github_membership" "this" {
 
 check "more_than_one_owner" {
   assert {
-    condition     = length(local.owners) > 1
-    error_message = "${local.login} has only one owner (${join(", ", local.owners)}). If that account is lost, so is the organization. Add a second admin."
+    condition     = !var.warn.single_owner || length(local.owners) > 1
+    error_message = "${local.login} has only one owner (${join(", ", local.owners)}). If that account is lost, so is the organization. Add a second admin. If this is deliberate, set warn.single_owner to false."
   }
 }
 

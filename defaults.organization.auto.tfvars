@@ -52,6 +52,16 @@ organization_defaults = {
 
   # --- Security ------------------------------------------------------------------
   enable_private_secret_scanning = false # uses paid GitHub Advanced Security licences
+
+  # --- Warnings ------------------------------------------------------------------
+  # Which warnings to show. false accepts the risk and changes nothing on GitHub. An
+  # organization's file only needs the ones that differ.
+  warn = {
+    two_factor_required                = true # the organization doesn't require two-factor authentication
+    members_can_delete_repositories    = true # repository admins can delete or transfer it
+    members_can_change_repo_visibility = true # repository admins can make it public
+    single_owner                       = true # the organization has only one owner
+  }
 }
 
 # Organizations on GitHub Free, which has no organization rulesets.

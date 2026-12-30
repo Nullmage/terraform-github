@@ -104,6 +104,23 @@ Terraform warns when:
 - members with admin access to a repository can delete it, or make it public
 - the organization has only one owner
 
+If one of the last three is deliberate, hide its warning. This changes nothing on GitHub:
+`two_factor_required = false` doesn't turn two-factor authentication off. Warnings you
+don't list are still shown.
+
+```hcl
+organization = {
+  default_repository_permission = "none"
+
+  warn = {
+    two_factor_required                = false
+    members_can_delete_repositories    = false
+    members_can_change_repo_visibility = false
+    single_owner                       = false
+  }
+}
+```
+
 Not managed: SSO, IP allow lists, webhooks, secrets, custom roles, runners, nested
 teams and team notification settings.
 
