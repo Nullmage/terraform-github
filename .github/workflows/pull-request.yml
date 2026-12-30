@@ -154,6 +154,7 @@ jobs:
           bash .github/scripts/review.sh post
 
   # A required check, so nothing can be merged before its latest commit has been reviewed.
+  # Except pull requests from forks, which skip it and get no review.
   reviewed:
     needs: review
     # Also when the review was skipped or failed: GitHub counts a skipped check as passed.

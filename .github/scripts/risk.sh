@@ -57,10 +57,12 @@ update_level() {
   fi
 }
 
-# The commits that aren't Dependabot's. Verified, because anyone can put its name on a commit.
+# The commits that aren't Dependabot's. Anyone can put its name on a commit, and a signature is
+# the committer's, so it must be GitHub's own: web-flow, which commits for Dependabot.
 other_commits() {
   gh api --paginate "$repo/pulls/$1/commits" \
-    --jq '.[] | select(.author.login != "dependabot[bot]" or (.commit.verification.verified | not)) | .sha'
+    --jq '.[] | select(.author.login != "dependabot[bot]" or .committer.login != "web-flow"
+      or (.commit.verification.verified | not)) | .sha'
 }
 
 only_dependabot() {
