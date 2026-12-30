@@ -168,12 +168,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # Not for Dependabot's own pushes, which don't get a review.
+      # Dependabot's own commits don't get a review.
       - name: Require a review of the latest commit
-        if: github.actor != 'dependabot[bot]' || github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/review.sh require-review
+        run: |
+          bash .github/scripts/risk.sh only-dependabot "$PR" ||
+            bash .github/scripts/review.sh require-review
 
   auto-merge:
     needs: [risk, review]

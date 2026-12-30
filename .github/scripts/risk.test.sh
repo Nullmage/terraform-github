@@ -9,7 +9,7 @@ gh() {
   case "$*" in
     *"/files "*) printf '%b' "$FILES" ;;
     *"/commits "*commit.message*) printf '%b' "$MESSAGE" ;;
-    *"/commits "*) printf '%s' "$OTHERS" ;;
+    *"/commits "*) if [[ $OTHERS == error ]]; then return 1; fi; printf '%s' "$OTHERS" ;;
     *"--jq .additions + .deletions") echo "$LINES_CHANGED" ;;
     *"/labels --jq "*) printf '%b' "$LABELS" ;;
     *"/rules/branches/"*) printf '%b' "$REQUIRED_CHECKS" ;;
@@ -108,6 +108,10 @@ raise yellow yellow yellow '' no
 raise red 'green red' yellow '' no
 
 expect 'raise to an unknown level is accepted' no "$(succeeds bash risk.sh raise 1 purple)"
+
+expect "only-dependabot with only Dependabot's commits" yes "$(OTHERS='' succeeds bash risk.sh only-dependabot 1)"
+expect 'only-dependabot with a commit by someone else' no "$(OTHERS=abc succeeds bash risk.sh only-dependabot 1)"
+expect 'only-dependabot when GitHub fails' no "$(OTHERS=error succeeds bash risk.sh only-dependabot 1)"
 
 # Arguments: name, the required checks, whether it succeeds, and the expected merge call.
 enable_auto_merge() {
