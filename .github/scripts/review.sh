@@ -98,6 +98,7 @@ run_gemini() {
   fi
 
   local prompt
+  # shellcheck disable=SC2153 # ROUND comes from the workflow
   prompt=$(cat <<EOF
 Review pull request #${PR} of ${GITHUB_REPOSITORY} by following \`REVIEW.md\`.
 
@@ -114,6 +115,7 @@ starting with \`**Important:**\`), or \`[]\` if none.
 EOF
   )
 
+  # shellcheck disable=SC2153 # MODEL comes from the workflow
   local args=(
     --no-server --disable-slash-commands --print-timeout 15m
     --settings "$review_dir/agy-settings.json"
