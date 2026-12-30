@@ -498,6 +498,8 @@ but not go below what the script computes.
   inline comments are posted in a separate step so `GH_TOKEN` is never exposed to the model;
   any finding outside the diff falls back to the summary comment and raises a `green` PR to
   `yellow` so it cannot auto-merge unaddressed.
+- **Each review** posts one summary comment, and collapses the earlier ones as outdated. Don't
+  delete those: they tell the next review which commits are new.
 - **After a push**, the AI review doesn't run again, a green PR no longer merges by itself, and
   the check `reviewed` blocks merging until the latest commit has a review. Add the label
   `ai-review` when you are done. Updating the branch from `main` is also a push.

@@ -153,6 +153,13 @@ jobs:
           fi
           bash .github/scripts/review.sh post
 
+      # Only tidies up, so a failure doesn't matter.
+      - name: Collapse the earlier reviews
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/review.sh collapse-earlier
+
   # A required check, so nothing can be merged before its latest commit has been reviewed.
   # Except pull requests from forks, which skip it and get no review.
   reviewed:

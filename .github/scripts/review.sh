@@ -5,6 +5,7 @@
 #   review.sh install-agy      download and verify the pinned Antigravity CLI
 #   review.sh run-gemini       run Gemini review via agy (no GH_TOKEN)
 #   review.sh post             validate output and post inline/summary comments
+#   review.sh collapse-earlier collapse the summaries of earlier reviews as outdated
 #   review.sh require-review   fail unless the PR's latest commit has an AI review
 set -euo pipefail
 
@@ -15,11 +16,15 @@ review_dir="$(cd "$script_dir/../review" && pwd)"
 AGY_URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz"
 AGY_SHA512="ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272"
 
-# Reads comments as JSON lines, and prints the commit that each AI review covered. The
-# summaries end with it.
+# Reads comments as JSON lines, and prints those that are the summary of an AI review, with the
+# commit that it covered as sha. The summaries end with it.
+review_summaries() {
+  jq -c 'select(.author == "github-actions[bot]")
+    | . + (.body | capture("<!-- (?:ai|claude|gemini)-review (?<sha>[0-9a-f]{40}) -->\\s*\\z"))'
+}
+
 reviewed_commits() {
-  jq -r 'select(.author == "github-actions[bot]") | .body
-    | capture("<!-- (?:ai|claude|gemini)-review (?<sha>[0-9a-f]{40}) -->\\s*\\z").sha'
+  review_summaries | jq -r '.sha'
 }
 
 collect_context() {
@@ -185,6 +190,21 @@ post_review() {
   echo "level=$risk" >> "$GITHUB_OUTPUT"
 }
 
+# Only hides them: later rounds still read them.
+collapse_earlier() {
+  local comments ids id
+  comments=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+    --jq '.[] | {id: .node_id, author: .user.login, body}')
+  # All but the newest.
+  ids=$(review_summaries <<< "$comments" | jq -r '.id' | sed '$d')
+  for id in $ids; do
+    # shellcheck disable=SC2016 # $id is a GraphQL variable
+    gh api graphql --silent -f id="$id" -f query='mutation($id: ID!) {
+      minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { clientMutationId }
+    }'
+  done
+}
+
 require_review() {
   local comments reviewed
   comments=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
@@ -201,6 +221,7 @@ case "${1:-}" in
   install-agy) install_agy ;;
   run-gemini) run_gemini ;;
   post) post_review ;;
+  collapse-earlier) collapse_earlier ;;
   require-review) require_review ;;
   *) sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

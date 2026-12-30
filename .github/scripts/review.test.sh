@@ -17,6 +17,7 @@ gh() {
     "api --paginate "*"/issues/"*"/comments "*) printf '%s' "$COMMENTS_JSONL" ;;
     "api --paginate "*"/pulls/"*"/comments "*) ;;
     "api "*"/pulls/"*" --jq "*) printf '# Title\n\nBody\n' ;;
+    "api graphql --silent -f id="*"classifier: OUTDATED"*) echo "${5#id=}" >> "$COLLAPSED" ;;
     "pr comment "*) cat > "$SUMMARY_BODY" ;;
     *) echo "Unexpected call: gh $*" >&2; return 1 ;;
   esac
@@ -33,6 +34,7 @@ export GITHUB_REPOSITORY="owner/repo"
 export PR="42"
 export RUNNER_TEMP="$TMP/runner"
 export INLINE_POSTS="$TMP/inline-posts.jsonl"
+export COLLAPSED="$TMP/collapsed.txt"
 export SUMMARY_BODY="$TMP/summary.md"
 export AGY_ARGS="$TMP/agy-args.txt"
 export COMMENTS_JSONL=""
@@ -68,9 +70,9 @@ run_collect() {
   (cd "$REPO" && GITHUB_OUTPUT="$out" bash "$REVIEW_SH" collect-context)
 }
 
-review_comment() { # marker, sha
-  jq -nc --arg marker "$1" --arg sha "$2" \
-    '{author: "github-actions[bot]", body: "Old\n\n<!-- \($marker) \($sha) -->"}'
+review_comment() { # marker, sha, id (optional)
+  jq -nc --arg marker "$1" --arg sha "$2" --arg id "${3:-}" \
+    '{$id, author: "github-actions[bot]", body: "Old\n\n<!-- \($marker) \($sha) -->"}'
 }
 
 run_collect
@@ -120,6 +122,24 @@ expect_contains "collect outputs effort" "effort=xhigh" "$(cat "$TMP/github-outp
 
 expect "collect rejects unknown provider" "no" "$(REVIEW_PROVIDER=unknown succeeds run_collect)"
 expect "collect rejects unknown effort" "no" "$(REVIEW_EFFORT=ultra succeeds run_collect)"
+
+# --- collapse-earlier -------------------------------------------------------
+# Arguments: name, the ids that are collapsed, comments.
+collapse_earlier() {
+  : > "$COLLAPSED"
+  COMMENTS_JSONL=$3 bash "$REVIEW_SH" collapse-earlier
+  expect "collapse-earlier $1" "$2" "$(paste -sd ' ' "$COLLAPSED")"
+}
+
+collapse_earlier "keeps the newest review and other comments" "one two" "$(
+  review_comment claude-review "$base_sha" one
+  review_comment ai-review "$mid_sha" mallory | jq -c '.author = "mallory"'
+  review_comment ai-review "$mid_sha" two
+  review_comment ai-review "$mid_sha" quoted | jq -c '.body += "\nMore text"'
+  review_comment ai-review "$head_sha" three
+)"
+collapse_earlier "keeps the only review" "" "$(review_comment ai-review "$head_sha" one)"
+collapse_earlier "without comments" "" ""
 
 # --- require-review ---------------------------------------------------------
 # Arguments: name, whether it succeeds, comments.
