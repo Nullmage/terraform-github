@@ -153,6 +153,28 @@ jobs:
           fi
           bash .github/scripts/review.sh post
 
+  # A required check, so nothing can be merged before its latest commit has been reviewed.
+  reviewed:
+    needs: review
+    # Also when the review was skipped or failed: GitHub counts a skipped check as passed.
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # to read the reviews
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Not for Dependabot's own pushes, which don't get a review.
+      - name: Require a review of the latest commit
+        if: github.actor != 'dependabot[bot]' || github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/review.sh require-review
+
   auto-merge:
     needs: [risk, review]
     if: >-

@@ -104,7 +104,7 @@ enable_auto_merge() {
   # Without required checks, GitHub would merge right away.
   required=$(gh api "$repo/rules/branches/$base" \
     --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context')
-  for check in check risk; do
+  for check in check risk reviewed; do
     if ! grep -qx "$check" <<<"$required"; then
       echo "::error::'$check' must be a required status check on $base"
       return 1

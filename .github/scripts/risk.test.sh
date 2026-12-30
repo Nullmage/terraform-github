@@ -117,8 +117,9 @@ enable_auto_merge() {
   expect "enable-auto-merge $1, merge call" "$4" "$(cat "$CALLS")"
 }
 
-enable_auto_merge 'with check and risk' 'check\nrisk\n' yes 'pr merge 1 --auto --squash --match-head-commit abc123'
-enable_auto_merge 'without risk' 'check\n' no ''
-enable_auto_merge 'without check' 'risk\n' no ''
+enable_auto_merge 'with all checks' 'check\nrisk\nreviewed\n' yes 'pr merge 1 --auto --squash --match-head-commit abc123'
+enable_auto_merge 'without risk' 'check\nreviewed\n' no ''
+enable_auto_merge 'without check' 'risk\nreviewed\n' no ''
+enable_auto_merge 'without reviewed' 'check\nrisk\n' no ''
 
 exit "$failed"

@@ -498,12 +498,15 @@ but not go below what the script computes.
   inline comments are posted in a separate step so `GH_TOKEN` is never exposed to the model;
   any finding outside the diff falls back to the summary comment and raises a `green` PR to
   `yellow` so it cannot auto-merge unaddressed.
-- **After a push**, the AI review doesn't run again and a green PR no longer merges by itself.
-  Add the label `ai-review` for both. Updating the branch from `main` is also a push.
+- **After a push**, the AI review doesn't run again, a green PR no longer merges by itself, and
+  the check `reviewed` blocks merging until the latest commit has a review. Add the label
+  `ai-review` when you are done. Updating the branch from `main` is also a push.
+- **If the review fails** because the provider is down, switch to the other one with the
+  variable `REVIEW_PROVIDER` and add the label.
 - **Patch updates by Dependabot** merge without anyone looking at them if they only change the
   provider lock file. Updates of actions, pre-commit hooks and `versions.tf` are always red.
 - **PRs from forks** get no label and no review. Dependabot's are only reviewed if you add
-  `ai-review`.
+  `ai-review`, and `reviewed` passes without a review until someone else pushes to them.
 
 To set it up:
 
@@ -522,6 +525,6 @@ To set it up:
      `gh secret set CLAUDE_CODE_OAUTH_TOKEN`. It expires after a year and reviews count towards
      the limits of your subscription.
 2. Create the labels `risk: green`, `risk: yellow`, `risk: red` and `ai-review`.
-3. Set `required_status_checks = ["check", "risk"]` for the repository and apply.
+3. Set `required_status_checks = ["check", "risk", "reviewed"]` for the repository and apply.
 4. To let green PRs merge by themselves, run `gh variable set AUTO_MERGE_GREEN --body true`.
    Delete the variable to stop it.
