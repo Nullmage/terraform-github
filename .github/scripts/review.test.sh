@@ -140,6 +140,11 @@ collapse_earlier "keeps the newest review and other comments" "one two" "$(
   review_comment ai-review "$mid_sha" quoted | jq -c '.body += "\nMore text"'
   review_comment ai-review "$head_sha" three
 )"
+collapse_earlier "keeps findings without an inline comment" "two" "$(
+  review_comment ai-review "$base_sha" one | jq -c '.body |= "### Important findings outside the diff\n\n- `a.tf:1`\n\n" + .'
+  review_comment ai-review "$mid_sha" two
+  review_comment ai-review "$head_sha" three
+)"
 collapse_earlier "keeps the only review" "" "$(review_comment ai-review "$head_sha" one)"
 collapse_earlier "without comments" "" ""
 
