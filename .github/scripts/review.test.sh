@@ -145,6 +145,10 @@ collapse_earlier "keeps findings without an inline comment" "two" "$(
   review_comment ai-review "$mid_sha" two
   review_comment ai-review "$head_sha" three
 )"
+expect "Claude's prompt has the heading that collapse-earlier looks for" yes "$(
+  heading=$(sed -n 's/^outside_heading="\(.*\)"$/\1/p' "$REVIEW_SH")
+  succeeds grep -F "exact heading \`${heading:?}\`" "$SCRIPT_DIR/../workflows/pull-request.yml"
+)"
 collapse_earlier "keeps the only review" "" "$(review_comment ai-review "$head_sha" one)"
 collapse_earlier "without comments" "" ""
 

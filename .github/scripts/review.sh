@@ -17,6 +17,7 @@ AGY_URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4
 AGY_SHA512="ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272"
 
 # Findings below it have no inline comment, so the summary is the only place that shows them.
+# Claude's prompt in pull-request.yml has the same heading.
 outside_heading="### Important findings outside the diff"
 
 # Reads comments as JSON lines, and prints those that are the summary of an AI review, with the
