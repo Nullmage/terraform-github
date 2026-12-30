@@ -487,7 +487,9 @@ reviews it with **Gemini 4 Neon** via the
 | `risk: red` | Over 400 lines, or workflows, pre-commit hooks, defaults, provider versions, or a module's rulesets, security, Actions policy, members or teams. Major updates by Dependabot | By you |
 
 [risk.sh](.github/scripts/risk.sh) has the exact rules, and
-[risk.test.sh](.github/scripts/risk.test.sh) tests them in CI. Gemini, Claude and later
+[risk.test.sh](.github/scripts/risk.test.sh) tests them in CI;
+[review.sh](.github/scripts/review.sh) runs the review steps and
+[review.test.sh](.github/scripts/review.test.sh) tests them. Gemini, Claude and later
 pushes can raise the level, but never lower it. You can undo that by changing the label,
 but not go below what the script computes.
 

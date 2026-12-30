@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "risk": { "type": "string", "enum": ["green", "yellow", "red"] },
+    "reason": { "type": "string" },
+    "inline_comments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "body": { "type": "string" }
+        },
+        "required": ["path", "line", "body"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["summary", "risk", "reason", "inline_comments"],
+  "additionalProperties": false
+}

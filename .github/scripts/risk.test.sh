@@ -3,6 +3,7 @@
 # return after --jq, so the jq filters themselves are not tested.
 set -euo pipefail
 cd "$(dirname "$0")"
+source ./test-helpers.sh
 
 gh() {
   case "$*" in
@@ -11,6 +12,7 @@ gh() {
     *"/commits "*) printf '%s' "$OTHERS" ;;
     *"--jq .additions + .deletions") echo "$LINES_CHANGED" ;;
     *"/labels --jq "*) printf '%b' "$LABELS" ;;
+    *"/rules/branches/"*) printf '%b' "$REQUIRED_CHECKS" ;;
     "pr view "*) echo "$ENABLED_BY" ;;
     "api "*"/labels -f "* | "api -X DELETE "* | "pr merge "*) echo "$*" >> "$CALLS" ;;
     *) echo "Unexpected call: gh $*" >&2; return 1 ;;
@@ -20,17 +22,7 @@ export -f gh
 
 CALLS=$(mktemp)
 trap 'rm -f "$CALLS"' EXIT
-export CALLS FILES='' MESSAGE='' OTHERS='' LINES_CHANGED=0 LABELS='' ENABLED_BY=''
-failed=0
-
-expect() { # name, expected, actual
-  if [[ $2 == "$3" ]]; then
-    echo "ok    $1"
-  else
-    echo "FAIL  $1: expected '$2', got '$3'"
-    failed=1
-  fi
-}
+export CALLS FILES='' MESSAGE='' OTHERS='' LINES_CHANGED=0 LABELS='' ENABLED_BY='' REQUIRED_CHECKS=''
 
 # A person's PR. Arguments: expected level, changed lines, then "<deleted lines> <path>" each.
 person() {
@@ -64,7 +56,7 @@ person red 401 '0 README.md'
 person yellow 2 '1 modules/repository/main.tf'
 person yellow 2 '1 README.md' '1 main.tf'
 person yellow 2 '1 .terraform.lock.hcl'
-for path in .github/workflows/ci.yml .github/scripts/risk.sh .pre-commit-config.yaml \
+for path in .github/workflows/ci.yml .github/scripts/risk.sh .github/review/agy-settings.json .pre-commit-config.yaml \
   CLAUDE.md docs/CLAUDE.md GEMINI.md docs/GEMINI.md AGENTS.md docs/AGENTS.md REVIEW.md \
   .claude/settings.json docs/.claude/settings.json \
   .gemini/settings.json docs/.gemini/settings.json \
@@ -115,7 +107,18 @@ raise red yellow red '' no
 raise yellow yellow yellow '' no
 raise red 'green red' yellow '' no
 
-if bash risk.sh raise 1 purple > /dev/null 2>&1; then accepted=yes; else accepted=no; fi
-expect 'raise to an unknown level is accepted' no "$accepted"
+expect 'raise to an unknown level is accepted' no "$(succeeds bash risk.sh raise 1 purple)"
+
+# Arguments: name, the required checks, whether it succeeds, and the expected merge call.
+enable_auto_merge() {
+  : > "$CALLS"
+  expect "enable-auto-merge $1 succeeds" "$3" \
+    "$(REQUIRED_CHECKS=$2 succeeds bash risk.sh enable-auto-merge 1 main abc123)"
+  expect "enable-auto-merge $1, merge call" "$4" "$(cat "$CALLS")"
+}
+
+enable_auto_merge 'with check and risk' 'check\nrisk\n' yes 'pr merge 1 --auto --squash --match-head-commit abc123'
+enable_auto_merge 'without risk' 'check\n' no ''
+enable_auto_merge 'without check' 'risk\n' no ''
 
 exit "$failed"

@@ -1,0 +1,17 @@
+{
+  "modelProvider": "gemini",
+  "agentMode": "",
+  "toolPermission": "request-review",
+  "enableTerminalSandbox": false,
+  "allowNonWorkspaceAccess": false,
+  "disableSlashCommands": true,
+  "permissions": {
+    "deny": [
+      "command(*)",
+      "write_file(*)",
+      "read_url(*)",
+      "execute_url(*)",
+      "mcp(*)"
+    ]
+  }
+}

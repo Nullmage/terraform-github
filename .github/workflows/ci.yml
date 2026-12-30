@@ -33,8 +33,10 @@ jobs:
         with:
           tflint_version: v0.66.0
 
-      - name: Test the rules for merging pull requests
-        run: bash .github/scripts/risk.test.sh
+      - name: Test the pull request scripts
+        run: |
+          bash .github/scripts/risk.test.sh
+          bash .github/scripts/review.test.sh
 
       - name: Install the provider
         run: terraform init -backend=false -lockfile=readonly
