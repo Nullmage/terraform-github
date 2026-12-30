@@ -10,7 +10,7 @@ gh() {
   case "$*" in
     *"/files "*) printf '%b' "$FILES" ;;
     *"/commits "*commit.message*) printf '%b' "$MESSAGE" ;;
-    *"/commits "*) printf '%s' "$OTHERS" ;;
+    *"/commits "*) if [[ $OTHERS == error ]]; then return 1; fi; printf '%s' "$OTHERS" ;;
     *"--jq .additions + .deletions") echo "$LINES_CHANGED" ;;
     *"/labels --jq "*) printf '%b' "$LABELS" ;;
     *"/rules/branches/"*) printf '%b' "$REQUIRED_CHECKS" ;;
@@ -110,6 +110,10 @@ raise red 'green red' yellow '' no
 
 expect 'raise to an unknown level is accepted' no "$(succeeds bash risk.sh raise 1 purple)"
 
+expect "only-dependabot with only Dependabot's commits" yes "$(OTHERS='' succeeds bash risk.sh only-dependabot 1)"
+expect 'only-dependabot with a commit by someone else' no "$(OTHERS=abc succeeds bash risk.sh only-dependabot 1)"
+expect 'only-dependabot when GitHub fails' no "$(OTHERS=error succeeds bash risk.sh only-dependabot 1)"
+
 # Arguments: name, the required checks, whether it succeeds, and the expected merge call.
 enable_auto_merge() {
   : > "$CALLS"
@@ -118,8 +122,9 @@ enable_auto_merge() {
   expect "enable-auto-merge $1, merge call" "$4" "$(cat "$CALLS")"
 }
 
-enable_auto_merge 'with check and risk' 'check\nrisk\n' yes 'pr merge 1 --auto --squash --match-head-commit abc123'
-enable_auto_merge 'without risk' 'check\n' no ''
-enable_auto_merge 'without check' 'risk\n' no ''
+enable_auto_merge 'with all checks' 'check\nrisk\nreviewed\n' yes 'pr merge 1 --auto --squash --match-head-commit abc123'
+enable_auto_merge 'without risk' 'check\nreviewed\n' no ''
+enable_auto_merge 'without check' 'risk\nreviewed\n' no ''
+enable_auto_merge 'without reviewed' 'check\nrisk\n' no ''
 
 exit "$failed"
