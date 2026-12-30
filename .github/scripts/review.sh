@@ -5,6 +5,7 @@
 #   review.sh install-agy      download and verify the pinned Antigravity CLI
 #   review.sh run-gemini       run Gemini review via agy (no GH_TOKEN)
 #   review.sh post             validate output and post inline/summary comments
+#   review.sh require-review   fail unless the PR's latest commit has an AI review
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,6 +14,13 @@ review_dir="$(cd "$script_dir/../review" && pwd)"
 # Pinned from https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json
 AGY_URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz"
 AGY_SHA512="ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272"
+
+# Reads comments as JSON lines, and prints the commit that each AI review covered. The
+# summaries end with it.
+reviewed_commits() {
+  jq -r 'select(.author == "github-actions[bot]") | .body
+    | capture("<!-- (?:ai|claude|gemini)-review (?<sha>[0-9a-f]{40}) -->\\s*\\z").sha'
+}
 
 collect_context() {
   local provider="${REVIEW_PROVIDER:-gemini}"
@@ -38,10 +46,8 @@ collect_context() {
     --jq ".[] | $trusted | {id, in_reply_to_id, author: .user.login, path, line, body}" \
     > review-context/inline-comments.jsonl
 
-  # Earlier summaries end with the commit that they reviewed.
   local reviewed last round from new
-  reviewed=$(jq -r 'select(.author == "github-actions[bot]") | .body
-    | capture("<!-- (?:ai|claude|gemini)-review (?<sha>[0-9a-f]{40}) -->\\s*\\z").sha' review-context/comments.jsonl)
+  reviewed=$(reviewed_commits < review-context/comments.jsonl)
   last=$(tail -n 1 <<< "$reviewed")
   round=$(($(grep -c . <<< "$reviewed" || true) + 1))
 
@@ -179,10 +185,22 @@ post_review() {
   echo "level=$risk" >> "$GITHUB_OUTPUT"
 }
 
+require_review() {
+  local comments reviewed
+  comments=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+    --jq '.[] | {author: .user.login, body}')
+  reviewed=$(reviewed_commits <<< "$comments")
+  if ! grep -qx "$HEAD_SHA" <<< "$reviewed"; then
+    echo "::error::No AI review of $HEAD_SHA yet. Add the label 'ai-review' to start one."
+    exit 1
+  fi
+}
+
 case "${1:-}" in
   collect-context) collect_context ;;
   install-agy) install_agy ;;
   run-gemini) run_gemini ;;
   post) post_review ;;
+  require-review) require_review ;;
   *) sed -n '2,/^[^#]/s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

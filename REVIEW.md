@@ -47,7 +47,8 @@ them. Do the review yourself, in one session:
 2. If the risk level is `red`, go through the changes a second time for security: permissions,
    secrets, injection in workflows, and weaker rulesets or defaults.
 3. Try to disprove each finding by reading the code. Drop it if you can't point to a file and
-   line, or if an earlier comment already covers it (even if answered).
+   line, or if an earlier comment already covers it (even if answered). If the same mistake
+   occurs in several places, find them all and list them in one finding.
 4. Report each **Important** finding as an inline comment starting with `**Important:**`,
    describing the problem, when it occurs, and a fix. Each inline comment blocks merging until
    resolved; do not post Nit or Pre-existing findings inline.

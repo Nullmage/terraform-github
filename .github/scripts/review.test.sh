@@ -121,6 +121,23 @@ expect_contains "collect outputs effort" "effort=xhigh" "$(cat "$TMP/github-outp
 expect "collect rejects unknown provider" "no" "$(REVIEW_PROVIDER=unknown succeeds run_collect)"
 expect "collect rejects unknown effort" "no" "$(REVIEW_EFFORT=ultra succeeds run_collect)"
 
+# --- require-review ---------------------------------------------------------
+# Arguments: name, whether it succeeds, comments.
+require_review() {
+  expect "require-review $1" "$2" "$(COMMENTS_JSONL=$3 succeeds bash "$REVIEW_SH" require-review)"
+}
+
+require_review "accepts a review of the latest commit" yes "$(review_comment ai-review "$head_sha")"
+require_review "accepts the old marker" yes "$(review_comment claude-review "$head_sha")"
+require_review "accepts an older review after the latest" yes \
+  "$(review_comment ai-review "$head_sha"; review_comment ai-review "$mid_sha")"
+require_review "rejects a review of an earlier commit" no "$(review_comment ai-review "$mid_sha")"
+require_review "rejects a PR without comments" no ""
+require_review "rejects a marker by someone else" no \
+  "$(review_comment ai-review "$head_sha" | jq -c '.author = "mallory"')"
+require_review "rejects a quoted marker" no \
+  "$(review_comment ai-review "$head_sha" | jq -c '.body += "\nMore text"')"
+
 # --- run-gemini -------------------------------------------------------------
 run_gemini() {
   GEMINI_API_KEY="${GEMINI_API_KEY-secret}" MODEL=gemini-4-neon-high EFFORT="${EFFORT:-}" \
