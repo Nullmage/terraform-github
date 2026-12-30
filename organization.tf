@@ -7,6 +7,14 @@ locals {
     var.organization_defaults,
     var.subscription == "free" ? var.free_organization_defaults : null,
     var.organization,
+    # Combined key by key, so that setting one warning keeps the defaults of the others.
+    {
+      warn = merge(
+        var.organization_defaults.warn,
+        var.subscription == "free" ? try(var.free_organization_defaults.warn, null) : null,
+        try(var.organization.warn, null),
+      )
+    },
   )
 
   # Every setting an organization may have. A new setting must also be passed to the
@@ -47,7 +55,13 @@ locals {
       required_review_thread_resolution        = bool
       protect_release_tags                     = bool
       release_tag_patterns                     = list(string)
-      members                                  = optional(map(string))
+      warn = object({
+        two_factor_required                = bool
+        members_can_delete_repositories    = bool
+        members_can_change_repo_visibility = bool
+        single_owner                       = bool
+      })
+      members = optional(map(string))
       teams = optional(map(object({
         description  = optional(string)
         privacy      = optional(string)
@@ -77,6 +91,7 @@ locals {
   # convert() drops these without an error. Rejected below.
   unknown_organization_settings = concat(
     tolist(setsubtract(keys(local.merged_organization_settings), keys(local.organization_settings))),
+    [for key in setsubtract(keys(local.merged_organization_settings.warn), keys(local.organization_settings.warn)) : "warn.${key}"],
     flatten([
       for name, settings in merge({}, try(var.organization.teams, {})) : [
         for key in setsubtract(keys(settings), keys(local.organization_settings.teams[name])) : "teams.${name}.${key}"
@@ -275,6 +290,7 @@ module "organization" {
   required_review_thread_resolution        = local.organization_settings.required_review_thread_resolution
   protect_release_tags                     = local.organization_settings.protect_release_tags
   release_tag_patterns                     = local.organization_settings.release_tag_patterns
+  warn                                     = local.organization_settings.warn
   members                                  = local.organization_members
   teams                                    = local.teams
 }

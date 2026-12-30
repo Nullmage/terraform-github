@@ -477,6 +477,7 @@ run "reject_unknown_organization_settings" {
     organization = {
       default_repository_permission = "none"
       two_factor                    = true
+      warn                          = { two_factor = false }
       teams = {
         platform = { member = ["alice"] }
       }
@@ -491,8 +492,31 @@ run "reject_unknown_organization_settings" {
   expect_failures = [data.github_rest_api.organization[0], check.organization_has_repositories]
 
   assert {
-    condition     = join(", ", local.unknown_organization_settings) == "two_factor, teams.platform.member"
+    condition     = join(", ", local.unknown_organization_settings) == "two_factor, warn.two_factor, teams.platform.member"
     error_message = "Only the misspelled settings must be reported."
+  }
+}
+
+# Two-factor authentication isn't required here, and hiding that keeps the other warnings.
+run "hide_one_organization_warning" {
+  command = plan
+
+  variables {
+    organization = {
+      default_repository_permission = "none"
+      warn                          = { two_factor_required = false }
+    }
+    repositories = { my-repo = { visibility = "public" } }
+  }
+
+  override_data {
+    target = data.github_rest_api.organization[0]
+    values = { code = 200, body = "{\"id\": 1, \"login\": \"my-org\", \"billing_email\": \"billing@example.com\", \"two_factor_requirement_enabled\": false, \"plan\": {\"name\": \"free\"}}" }
+  }
+
+  assert {
+    condition     = local.organization_settings.warn == merge(var.organization_defaults.warn, { two_factor_required = false })
+    error_message = "Setting one warning must keep the defaults of the others."
   }
 }
 

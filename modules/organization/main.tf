@@ -68,21 +68,21 @@ resource "github_organization_settings" "this" {
 # A warning, not an error: GitHub has no API to change it.
 check "two_factor_required" {
   assert {
-    condition     = var.existing.two_factor_requirement_enabled == true
-    error_message = "${local.login} doesn't require two-factor authentication. Turn it on under Settings > Authentication security. Members without it lose access until they enable it."
+    condition     = !var.warn.two_factor_required || var.existing.two_factor_requirement_enabled == true
+    error_message = "${local.login} doesn't require two-factor authentication. Turn it on under Settings > Authentication security. Members without it lose access until they enable it. If this is deliberate, set warn.two_factor_required to false."
   }
 }
 
 # Warnings for the same reason.
 check "repositories_protected_from_their_admins" {
   assert {
-    condition     = var.existing.members_can_delete_repositories != true
-    error_message = "Members of ${local.login} with admin access to a repository can delete or transfer it. Turn that off under Settings > Member privileges."
+    condition     = !var.warn.members_can_delete_repositories || var.existing.members_can_delete_repositories != true
+    error_message = "Members of ${local.login} with admin access to a repository can delete or transfer it. Turn that off under Settings > Member privileges. If this is deliberate, set warn.members_can_delete_repositories to false."
   }
 
   assert {
-    condition     = var.existing.members_can_change_repo_visibility != true
-    error_message = "Members of ${local.login} with admin access to a repository can make it public. Turn that off under Settings > Member privileges."
+    condition     = !var.warn.members_can_change_repo_visibility || var.existing.members_can_change_repo_visibility != true
+    error_message = "Members of ${local.login} with admin access to a repository can make it public. Turn that off under Settings > Member privileges. If this is deliberate, set warn.members_can_change_repo_visibility to false."
   }
 }
 

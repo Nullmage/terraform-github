@@ -318,6 +318,26 @@ variable "release_tag_patterns" {
 }
 
 ###############################################################################
+# Warnings
+###############################################################################
+
+variable "warn" {
+  description = "Which warnings to show. They change nothing on GitHub: false only hides the warning, for a risk that is accepted. two_factor_required: the organization doesn't require two-factor authentication. members_can_delete_repositories and members_can_change_repo_visibility: members with admin access to a repository can delete or transfer it, or make it public. single_owner: the organization has only one owner."
+  type = object({
+    two_factor_required                = bool
+    members_can_delete_repositories    = bool
+    members_can_change_repo_visibility = bool
+    single_owner                       = bool
+  })
+  nullable = false
+
+  validation {
+    condition     = alltrue([for show in values(var.warn) : show != null])
+    error_message = "${var.existing.login}: every setting in warn must be true or false."
+  }
+}
+
+###############################################################################
 # Members and teams
 ###############################################################################
 

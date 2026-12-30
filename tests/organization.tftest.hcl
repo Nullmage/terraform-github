@@ -50,6 +50,7 @@ variables {
   required_approving_review_count          = var.organization_defaults.required_approving_review_count
   dismiss_stale_reviews_on_push            = var.organization_defaults.dismiss_stale_reviews_on_push
   required_review_thread_resolution        = var.organization_defaults.required_review_thread_resolution
+  warn                                     = var.organization_defaults.warn
 }
 
 run "secure_defaults" {
@@ -391,6 +392,75 @@ run "warn_when_admins_can_delete_or_publish" {
   }
 
   expect_failures = [check.repositories_protected_from_their_admins]
+}
+
+# A warning that isn't expected fails the test.
+run "hide_accepted_warnings" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    existing = merge(var.existing, {
+      two_factor_requirement_enabled     = false
+      members_can_delete_repositories    = true
+      members_can_change_repo_visibility = true
+    })
+    existing_members = { alice = "admin" }
+    warn = {
+      two_factor_required                = false
+      members_can_delete_repositories    = false
+      members_can_change_repo_visibility = false
+      single_owner                       = false
+    }
+  }
+}
+
+# These two share a check, so hiding one must not hide the other.
+run "still_warn_about_visibility" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    existing = merge(var.existing, { members_can_change_repo_visibility = true })
+    warn     = merge(var.organization_defaults.warn, { members_can_delete_repositories = false })
+  }
+
+  expect_failures = [check.repositories_protected_from_their_admins]
+}
+
+run "still_warn_about_deletion" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    existing = merge(var.existing, { members_can_delete_repositories = true })
+    warn     = merge(var.organization_defaults.warn, { members_can_change_repo_visibility = false })
+  }
+
+  expect_failures = [check.repositories_protected_from_their_admins]
+}
+
+run "reject_unset_warning" {
+  command = plan
+
+  module {
+    source = "./modules/organization"
+  }
+
+  variables {
+    warn = merge(var.organization_defaults.warn, { single_owner = null })
+  }
+
+  expect_failures = [var.warn]
 }
 
 run "teams" {
