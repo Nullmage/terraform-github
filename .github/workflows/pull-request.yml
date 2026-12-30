@@ -135,6 +135,7 @@ jobs:
             - Review round: ${{ steps.context.outputs.round }} | Risk level so far: ${{ needs.risk.outputs.level }}
 
             Post each Important finding with the inline comment tool and `confirmed: true`, then return `{summary, risk, reason}`.
+            If an inline comment can't be posted, put the finding in the summary under the exact heading `### Important findings outside the diff`, and return at least `yellow`.
 
       # Unified posting step for both providers (never sees GEMINI_API_KEY).
       - name: Post the review
@@ -152,6 +153,13 @@ jobs:
             exit 1
           fi
           bash .github/scripts/review.sh post
+
+      # Only tidies up, so a failure doesn't matter.
+      - name: Collapse the earlier reviews
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/review.sh collapse-earlier
 
   # A required check, so nothing can be merged before its latest commit has been reviewed.
   # Except pull requests from forks, which skip it and get no review.
