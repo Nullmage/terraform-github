@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 source ./test-helpers.sh
 
+# shellcheck disable=SC2329 # risk.sh calls it
 gh() {
   case "$*" in
     *"/files "*) printf '%b' "$FILES" ;;

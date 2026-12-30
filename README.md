@@ -464,10 +464,10 @@ full-length commit SHA yourself.
   The state contains repository metadata and must not be lost.
 - Authenticate with a **GitHub App or fine-grained PAT** scoped to the target
   repos rather than a classic PAT.
-- **CI** runs the pre-commit hooks, including the tests, on every PR
-  ([ci.yml](.github/workflows/ci.yml)). That workflow needs no secrets. Running `terraform plan` or
-  `apply` in CI would also need remote state and a checkout of your private `owners/`
-  repository.
+- **CI** runs the pre-commit hooks, including the tests and the linters for the workflows and
+  scripts, on every PR ([ci.yml](.github/workflows/ci.yml)). That workflow needs no secrets.
+  Running `terraform plan` or `apply` in CI would also need remote state and a checkout of
+  your private `owners/` repository.
 - **Automated AI reviews run on every PR**, see [below](#pull-request-reviews).
 - **Keep the provider current**: Dependabot proposes provider bumps in
   `.terraform.lock.hcl`. Newer versions may add native support for the [Known gaps](#known-gaps).

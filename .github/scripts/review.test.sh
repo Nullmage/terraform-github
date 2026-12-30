@@ -8,6 +8,7 @@ source "$SCRIPT_DIR/test-helpers.sh"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
+# shellcheck disable=SC2329 # review.sh calls it
 gh() {
   case "$*" in
     "api "*"/pulls/"*"/comments --input - --silent")
@@ -23,6 +24,7 @@ gh() {
   esac
 }
 
+# shellcheck disable=SC2329 # review.sh calls it
 agy() {
   printf '%s\n' "$@" > "$AGY_ARGS"
   printf '%s' "${AGY_STDOUT:-}"
