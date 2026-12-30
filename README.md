@@ -460,6 +460,14 @@ full-length commit SHA yourself.
   terraform test
   ```
 
+- **Run the pre-commit hooks** before you push, because CI requires them. This needs
+  [uv](https://docs.astral.sh/uv/) and [tflint](https://github.com/terraform-linters/tflint).
+  The first run takes longer, because it installs the other linters:
+
+  ```powershell
+  uvx pre-commit run --all-files
+  ```
+
 - **Remote state with locking** (see the commented block in [versions.tf](versions.tf)).
   The state contains repository metadata and must not be lost.
 - Authenticate with a **GitHub App or fine-grained PAT** scoped to the target
