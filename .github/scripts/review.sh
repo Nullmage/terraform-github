@@ -57,6 +57,11 @@ collect_context() {
   git log --oneline "$from..$HEAD_SHA" > review-context/commits.txt
   git ls-files > review-context/files.txt
 
+  # Claude posts its inline comments itself, so it doesn't return them.
+  local claude_schema
+  claude_schema=$(jq -c 'del(.properties.inline_comments) | .required -= ["inline_comments"]' \
+    "$review_dir/review-schema.json")
+
   {
     echo "provider=$provider"
     echo "model=$model"
@@ -64,9 +69,7 @@ collect_context() {
     echo "range=$from..$HEAD_SHA"
     echo "new=$new"
     echo "round=$round"
-    # Claude posts its inline comments itself, so it doesn't return them.
-    echo "claude_schema=$(jq -c 'del(.properties.inline_comments) | .required -= ["inline_comments"]' \
-      "$review_dir/review-schema.json")"
+    echo "claude_schema=$claude_schema"
   } >> "$GITHUB_OUTPUT"
 }
 

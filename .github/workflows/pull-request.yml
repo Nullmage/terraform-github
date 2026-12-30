@@ -145,7 +145,13 @@ jobs:
           MODEL: ${{ steps.context.outputs.model }}
           ROUND: ${{ steps.context.outputs.round }}
           CLAUDE_OUTPUT: ${{ steps.claude.outputs.structured_output }}
-        run: bash .github/scripts/review.sh post
+        run: |
+          # The AI worked in this checkout, so make sure that it didn't change the script.
+          if ! git diff --no-ext-diff --exit-code "$HEAD_SHA" -- .github; then
+            echo "::error::Files in .github changed during the review"
+            exit 1
+          fi
+          bash .github/scripts/review.sh post
 
   auto-merge:
     needs: [risk, review]
